@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\Fakes\FakeYtDlp;
 
-// Route de test : le vrai endpoint POST /downloads arrive à l'étape 3.4.
+// Route de test : valide la requête isolément (endpoint réel testé dans Http/DownloadControllerTest).
 beforeEach(function () {
     Route::post('/_test/download-options', fn (DownloadOptionsRequest $request) => [
         'options' => $request->canonicalOptions(),

@@ -13,4 +13,17 @@ interface YtDlpContract
      * @throws YtDlpException message en français destiné à l'utilisateur
      */
     public function probe(string $url): ProbeResult;
+
+    /**
+     * Télécharge l'URL avec les arguments donnés (FormatSelector::args).
+     * $onLine reçoit chaque ligne de sortie ; $shouldStop est consulté à chaque tour de boucle (≤ 1 s).
+     *
+     * @param  list<string>  $args
+     * @param  callable(string): void  $onLine
+     * @param  callable(): bool  $shouldStop
+     * @return bool false si arrêté via $shouldStop
+     *
+     * @throws YtDlpException message en français destiné à l'utilisateur
+     */
+    public function download(string $url, array $args, callable $onLine, callable $shouldStop): bool;
 }
