@@ -1,0 +1,15 @@
+{
+    "_type": "video",
+    "id": "C1a2b3c4d5e",
+    "title": "Video by someone",
+    "thumbnail": "https://scontent.cdninstagram.com/v/thumb.jpg",
+    "duration": 15.48,
+    "webpage_url": "https://www.instagram.com/reel/C1a2b3c4d5e/",
+    "extractor": "Instagram",
+    "extractor_key": "Instagram",
+    "formats": [
+        {"format_id": "dash-audio", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2", "filesize": 250000},
+        {"format_id": "dash-480", "ext": "mp4", "vcodec": "avc1.4d401e", "acodec": "none", "height": 852},
+        {"format_id": "8", "ext": "mp4", "height": 1280, "width": 720}
+    ]
+}
