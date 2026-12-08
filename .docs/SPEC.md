@@ -78,7 +78,7 @@ Pre-check before queueing: if probe estimate for selected formats is known and >
 
 ## §Job
 `DownloadJob` on queue `downloads`, `$tries=1`, `$timeout=config job_timeout`, `failed()` sets status failed.
-Run: status running → `YtDlp::download(url, args, onLine)` using `Process` (no timeout beyond job's) → parse stdout lines:
+Run: status running → `YtDlp::download(url, args, onLine)` using `Process::start()` (Laravel facade, argv array, no timeout beyond job's) → parse stdout lines:
 - `YTDP d t te sp eta` → progress = d/(t ?: te)*100 (null if both unknown); write to DB **at most once per second** (throttle in memory).
 - `[Merger]`/`[ExtractAudio]` lines → status processing, progress null.
 - `YTDF path` → final file path.
@@ -128,8 +128,8 @@ Command `ytd:cleanup`, scheduled every 15 min:
 - rows older than 30 days in terminal state without file → delete.
 
 ## §Docker
-Dev: Sail, `compose.yaml`, image from `docker/dev/` (Sail 8.6 runtime + yt-dlp + deno + supervisor programs queue/scheduler). Do not change Sail beyond `docker/dev/`.
-Prod (`docker/prod/`, `compose.prod.yaml`):
+Dev: Sail, `compose.yaml`, image from `.docker/dev/` (Sail 8.6 runtime + yt-dlp + deno + supervisor programs queue/scheduler). Do not change Sail beyond `.docker/dev/`.
+Prod (`.docker/prod/`, `compose.prod.yaml`):
 - `Dockerfile` multi-stage: `node` stage → `npm ci && npm run build`; `composer` stage → `composer install --no-dev -o`; final `dunglas/frankenphp` (PHP ≥ 8.4, match dev minor if image exists) + `install-php-extensions pdo_sqlite pcntl intl opcache zip` + ffmpeg + python3 + yt-dlp binary + deno. Non-root user.
 - One image, 3 services: `web` (frankenphp, `Caddyfile`: HTTP only on :8080, `num_threads` ~8, `php_server`), `worker` (`php artisan queue:work --queue=downloads --tries=1 --timeout=${YTD_JOB_TIMEOUT}`, `deploy.replicas: ${YTD_WORKERS:-1}`), `scheduler` (`php artisan schedule:work`). `restart: unless-stopped`.
 - Volumes: `ytd-storage` (storage/app incl. downloads), `ytd-db` (database/ sqlite file), `ytd-ytdlp` (/opt/ytdlp).
@@ -141,6 +141,9 @@ Prod (`docker/prod/`, `compose.prod.yaml`):
 Documented in README (not in repo config): `proxy_pass http://127.0.0.1:8080`, forward `Host`, `X-Forwarded-For/Proto`; for `location ~ ^/downloads/.+/events$`: `proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; proxy_set_header Connection "";`. `proxy_read_timeout` high and `proxy_max_temp_file_size 0` for `/file`. TLS handled by host.
 
 ## §Testing
-- `YtDlp` bound in container via interface `YtDlpContract`; tests use `FakeYtDlp` (canned probe JSON fixtures in `tests/Fixtures/`, scripted progress lines, creates a dummy file).
+Tools: Pest 5 (PHP), Vitest + jsdom (JS). Rules in AGENTS.md §Tests.
+- `YtDlp` bound in container via interface `YtDlpContract`; tests use `FakeYtDlp` (canned probe JSON fixtures in `tests/Fixtures/`, scripted progress lines, creates a dummy file). `YtDlp` itself tested with `Process::fake()` (assert argv).
 - `Queue::fake()` for start endpoint; run job synchronously in job tests with temp downloads dir (`Storage::fake` or config override).
-- SQLite in-memory for tests (phpunit.xml default).
+- SQLite in-memory (`phpunit.xml`), `RefreshDatabase` on Feature tests.
+- SSE: config key for loop cap/interval so tests run one iteration.
+- JS: `tests/js/` mirrors `resources/js/` (`lib/http.test.js`, `lib/progress.test.js`, `pages/home.test.js`).
