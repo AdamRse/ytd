@@ -35,23 +35,27 @@ Dev: `compose.yaml` passes `YTD_WORKERS` to the container; supervisord `numprocs
 
 ## §Input
 Accept: full URL (any site) or bare YouTube ID `^[A-Za-z0-9_-]{11}$` → `https://www.youtube.com/watch?v={id}`. Trim; must be `http(s)` URL after normalization, max 2048 chars. `--no-playlist` always (playlist URL with `v=` → that video only; pure playlist → error "playlists non supportées").
+`App\Services\YtDlp\UrlNormalizer`: `normalize(input): ?string` (null = invalid) and `isPlaylistOnly(url): bool` (YouTube `list=` without `v=`, checked at validation); other sites' playlists are caught at probe (`_type: playlist`).
 
 ## §Probe
 `YtDlp::probe(url): ProbeResult` → `yt-dlp -J --no-playlist --no-warnings -- {url}` (timeout 60s).
 `ProbeResult` (readonly DTO): `extractor` (`extractor_key`), `id`, `title`, `thumbnail`, `duration`, `webpageUrl`, `isYoutube` (extractor_key === 'Youtube'), `heights` (distinct video heights available, desc), `estimates` (format_id → filesize ?? filesize_approx ?? null).
 Stored in cache 15 min under token (ULID) so `start` never re-probes. Errors (unsupported URL, private video…) → mapped to a French message, raw stderr logged.
+Classes in `App\Services\YtDlp\`: `YtDlpContract` (bound to `YtDlp` in `AppServiceProvider`), `YtDlp`, `ProbeResult::fromArray()`, `YtDlpException` (message = French, user-displayable). `ErrorMapper`: ordered regex → key table `ytd.errors.*` (add an error = one line + one translation); keys also `timeout`, `playlist`, `unknown` (fallback, also invalid JSON). `heights` excludes `vcodec: none` (audio, storyboards).
 
 ## §Options
 YouTube only; other sites: no options, yt-dlp default format.
 - `mode`: `video` | `audio`
 - video: `height` ∈ `best` ∪ probe heights; `container` ∈ `mp4` (default) | `webm` | `mkv`
 - audio: `audio_format` ∈ `mp3` (default) | `m4a` | `opus` | `flac` | `wav`; `audio_quality` ∈ `best` | `320` | `192` | `128` (kbps; ignored for flac/wav)
-Validated by a FormRequest. Canonical options = sorted assoc array with only relevant keys (non-YouTube → `[]`).
+Validated by `App\Http\Requests\DownloadOptionsRequest` (`token` ULID + `options`): YouTube → `options.mode` required, other keys optional with defaults (`height` best, `container` mp4, `audio_format` mp3, `audio_quality` best), fields of the other mode excluded; non-YouTube → options ignored. Unknown/expired token → `ytd.errors.probe_expired`. Exposes `probe()` and `canonicalOptions()`.
+Canonical options (`DownloadOptions::canonical(probe, input)`) = key-sorted assoc array with only relevant keys: video `{container, height (int|'best'), mode}`, audio `{audio_format, audio_quality?, mode}` (no `audio_quality` for flac/wav); non-YouTube → `[]`.
+Probe cache: `App\Services\YtDlp\ProbeStore` (`put(probe): token`, `get(token): ?ProbeResult`, key `probe:{token}`, 15 min).
 
 ## §FormatMapping
-`FormatSelector::args(ProbeResult, options): string[]` (pure, unit-tested). Common args: `--no-playlist --newline --no-colors --no-mtime -o {dir}/{ulid}.%(ext)s --max-filesize {file_max}M --progress-template "download:YTDP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s" --print after_move:YTDF %(filepath)s`.
-- video, H=height (omit filter if best): `-f "bv*[height<=H]+ba/b[height<=H]" --merge-output-format {container}`; for mp4 add `-S "vcodec:h264,acodec:m4a"` (avoid re-encoding: old CPU).
-- audio: `-f ba -x --audio-format {fmt} --audio-quality {q}K` (`best` → `0`).
+`FormatSelector::args(ProbeResult, canonicalOptions, outputBase): list<string>` (pure, unit-tested; `file_max` injected from config; returns args without binary, `--` and URL; templates in constants `PROGRESS_TEMPLATE`, `FILEPATH_TEMPLATE`). Common args: `--no-playlist --newline --no-colors --no-mtime -o {dir}/{ulid}.%(ext)s --max-filesize {file_max}M --progress-template "download:YTDP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s" --print after_move:YTDF %(filepath)s`.
+- video, H=height (omit filter if best): `-f "bv*[height<=H]+ba/b[height<=H]" --merge-output-format {container}`; for mp4 add `-S "vcodec:h264,acodec:m4a"`, for webm `-S "vcodec:vp9,acodec:opus"` (codecs the container accepts → plain remux, no re-encoding: old CPU); mkv accepts all, no `-S`.
+- audio: `-f ba -x --audio-format {fmt} --audio-quality {q}K` (`best` → `0`; no `--audio-quality` for flac/wav). Quality `best` + m4a → `-f "ba[ext=m4a]/ba"`, + opus → `-f "ba[acodec=opus]/ba"` (native stream extracted without conversion).
 - non-YouTube: no `-f`.
 Never use `--recode-video` (CPU).
 
@@ -143,8 +147,9 @@ Documented in README (not in repo config): `proxy_pass http://127.0.0.1:8080`, f
 
 ## §Testing
 Tools: Pest 5 (PHP), Vitest + jsdom (JS). Rules in AGENTS.md §Tests.
-- `YtDlp` bound in container via interface `YtDlpContract`; tests use `FakeYtDlp` (canned probe JSON fixtures in `tests/Fixtures/`, scripted progress lines, creates a dummy file). `YtDlp` itself tested with `Process::fake()` (assert argv).
+- `YtDlp` bound in container via interface `YtDlpContract`; tests use `Tests\Fakes\FakeYtDlp` (`withFixture('youtube'|'instagram')`, `failing(msg)`, `probedUrls`; canned probe JSON fixtures in `tests/Fixtures/ytdlp/`, scripted progress lines, creates a dummy file). `YtDlp` itself tested with `Process::fake()` (assert argv).
 - `Queue::fake()` for start endpoint; run job synchronously in job tests with temp downloads dir (`Storage::fake` or config override).
+- `tests/Unit` also extends `TestCase` (app booted for `__()`/facades), without `RefreshDatabase`.
 - SQLite in-memory (`phpunit.xml`), `RefreshDatabase` on Feature tests.
 - SSE: config key for loop cap/interval so tests run one iteration.
 - JS: `tests/js/` mirrors `resources/js/` (`lib/http.test.js`, `lib/progress.test.js`, `pages/home.test.js`).

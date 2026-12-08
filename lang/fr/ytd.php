@@ -20,6 +20,33 @@ return [
         'placeholder' => 'Vous êtes connecté.',
     ],
 
+    // Erreurs yt-dlp (voir App\Services\YtDlp\ErrorMapper).
+    'errors' => [
+        'unsupported' => 'Ce lien n\'est pas pris en charge.',
+        'private' => 'Cette vidéo est privée.',
+        'unavailable' => 'Cette vidéo est indisponible ou a été supprimée.',
+        'login_required' => 'Cette vidéo nécessite une connexion (restriction d\'âge ou contenu protégé).',
+        'bot' => 'YouTube bloque temporairement les requêtes. Réessayez plus tard ou mettez à jour yt-dlp.',
+        'geo' => 'Cette vidéo n\'est pas disponible dans ce pays.',
+        'members_only' => 'Cette vidéo est réservée aux membres de la chaîne.',
+        'paid' => 'Ce contenu est payant.',
+        'premiere' => 'Cette première n\'a pas encore été diffusée.',
+        'live_not_started' => 'Ce direct n\'a pas encore commencé.',
+        'network' => 'Impossible de joindre le site. Vérifiez la connexion et réessayez.',
+        'timeout' => 'L\'analyse a pris trop de temps. Réessayez plus tard.',
+        'playlist' => 'Les playlists ne sont pas prises en charge.',
+        'unknown' => 'Erreur inconnue lors de l\'analyse.',
+        'probe_expired' => 'L\'analyse a expiré, veuillez relancer l\'analyse du lien.',
+    ],
+
+    'options' => [
+        'mode' => 'type',
+        'height' => 'qualité vidéo',
+        'container' => 'format vidéo',
+        'audio_format' => 'format audio',
+        'audio_quality' => 'qualité audio',
+    ],
+
     'password_command' => [
         'ask' => 'Nouveau mot de passe',
         'confirm' => 'Confirmez le mot de passe',
