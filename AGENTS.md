@@ -35,7 +35,10 @@ Web UI for yt-dlp. Laravel 13, Blade, Tailwind v4, vanilla JS, SQLite, database 
 - Repo root: only Laravel's standard files, `AGENTS.md`, `CLAUDE.md`, `README.md`, and compose files (`compose.yaml` dev, `compose.prod.yaml` prod).
 
 ## Conventions
-- Code, identifiers, comments, commits: English. **UI text: French**, always via `__()` with keys in `lang/fr/*.php` (no hardcoded UI strings).
+- **English**: identifiers, tables, columns, routes. **French**: UI text, user-facing messages, code comments, commit messages. UI text always via `__()` with keys in `lang/fr/*.php` (no hardcoded UI strings).
+- Laravel idioms first (Eloquent, Form Requests, Policies, Events, Queues…, as needed) rather than custom equivalents.
+- No over-engineering: weigh pros/cons, decide and justify briefly (in the plan or final summary); critical doubt → ask the user.
+- Design for evolution without speculative genericity: no abstraction, interface or option without a current need (exception: `YtDlpContract`, needed for tests).
 - PHP: strict types, typed properties/returns, constructor injection, `final` classes by default, small single-purpose classes. Follow Laravel conventions; Pint default preset.
 - Config only via `config/ytd.php` (reads `YTD_*` env). Never call `env()` outside `config/`.
 - JS: vanilla ES modules in `resources/js/`, bundled by Vite. **No inline `<script>`, no `on*=` attributes, no JS in Blade.** Views expose data via `data-*` attributes; JS binds on `DOMContentLoaded` by selector. Modules export pure functions/classes so they are testable without the page.
