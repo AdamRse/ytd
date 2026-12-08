@@ -8,14 +8,22 @@ use Illuminate\Container\Attributes\Config;
 use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 
 // Appels au binaire yt-dlp (argv uniquement, jamais de chaîne shell).
 final class YtDlp implements YtDlpContract
 {
     public const int PROBE_TIMEOUT = 60;
 
+    // Intervalle de la boucle de téléchargement (lecture de sortie, annulation, timeout).
+    public const int POLL_MILLISECONDS = 500;
+
+    // Le processus est tué avant le job, pour que le worker ne laisse pas yt-dlp orphelin.
+    public const int TIMEOUT_MARGIN = 30;
+
     public function __construct(
         #[Config('ytd.ytdlp_bin')] private readonly string $binary,
+        #[Config('ytd.job_timeout')] private readonly int $jobTimeout,
         private readonly ErrorMapper $errors,
     ) {}
 
@@ -53,5 +61,72 @@ final class YtDlp implements YtDlpContract
         }
 
         return ProbeResult::fromArray($json);
+    }
+
+    public function download(string $url, array $args, callable $onLine, callable $shouldStop): bool
+    {
+        $buffer = '';
+        $stderr = '';
+
+        $process = Process::timeout($this->downloadTimeout())->start(
+            [$this->binary, ...$args, '--', $url],
+            function (string $type, string $output) use (&$buffer, &$stderr, $onLine): void {
+                if ($type === 'err') {
+                    $stderr .= $output;
+
+                    return;
+                }
+
+                $buffer .= $output;
+
+                while (($pos = strpos($buffer, "\n")) !== false) {
+                    $onLine(rtrim(substr($buffer, 0, $pos), "\r"));
+                    $buffer = substr($buffer, $pos + 1);
+                }
+            },
+        );
+
+        try {
+            while ($process->running()) {
+                if ($shouldStop()) {
+                    $process->stop();
+
+                    return false;
+                }
+
+                $process->ensureNotTimedOut();
+                Sleep::for(self::POLL_MILLISECONDS)->milliseconds();
+            }
+        } catch (ProcessTimedOutException) {
+            $process->stop();
+            Log::warning('yt-dlp download timeout', ['url' => $url]);
+
+            throw new YtDlpException(__('ytd.errors.download_timeout'));
+        }
+
+        $result = $process->wait();
+
+        if ($buffer !== '') {
+            $onLine(rtrim($buffer, "\r"));
+        }
+
+        if ($result->failed()) {
+            $stderr = $stderr !== '' ? $stderr : $result->errorOutput();
+
+            Log::warning('yt-dlp download failed', [
+                'url' => $url,
+                'exit_code' => $result->exitCode(),
+                'stderr' => $stderr,
+            ]);
+
+            throw new YtDlpException($this->errors->message($stderr, 'download_failed'));
+        }
+
+        return true;
+    }
+
+    private function downloadTimeout(): int
+    {
+        return max(self::PROBE_TIMEOUT, $this->jobTimeout - self::TIMEOUT_MARGIN);
     }
 }

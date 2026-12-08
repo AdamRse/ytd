@@ -11,6 +11,7 @@ use Illuminate\Process\FakeProcessResult;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyTimeoutException;
 use Symfony\Component\Process\Process as SymfonyProcess;
 use Tests\Fakes\FakeYtDlp;
@@ -87,4 +88,67 @@ it('provides a fake honoring the contract', function () {
     expect($fake->probe('https://www.instagram.com/reel/x/')->extractor)->toBe('Instagram')
         ->and($fake->probedUrls)->toBe(['https://www.instagram.com/reel/x/'])
         ->and(fn () => FakeYtDlp::failing('boom')->probe('u'))->toThrow(YtDlpException::class, 'boom');
+});
+
+describe('download', function () {
+    beforeEach(function () {
+        Sleep::fake();
+        config(['ytd.job_timeout' => 600]);
+    });
+
+    it('runs with the expected argv and timeout and streams lines', function () {
+        Process::fake(['*' => Process::describe()->output("YTDP 1 2 NA NA NA\nYTDP 2 2 NA NA NA")->output('YTDF /d/x.mp4')->iterations(3)]);
+        $lines = [];
+
+        $completed = app(YtDlpContract::class)->download('https://www.youtube.com/watch?v=abc', ['--newline', '-f', 'b'],
+            function (string $line) use (&$lines) {
+                $lines[] = $line;
+            }, fn () => false);
+
+        expect($completed)->toBeTrue()
+            ->and($lines)->toBe(['YTDP 1 2 NA NA NA', 'YTDP 2 2 NA NA NA', 'YTDF /d/x.mp4']);
+
+        Process::assertRan(fn (PendingProcess $process) => $process->command === [
+            '/opt/test/yt-dlp', '--newline', '-f', 'b', '--', 'https://www.youtube.com/watch?v=abc',
+        ] && $process->timeout === 600 - YtDlp::TIMEOUT_MARGIN);
+    });
+
+    it('never uses a timeout below the probe timeout', function () {
+        config(['ytd.job_timeout' => 10]);
+        Process::fake(['*' => Process::describe()->iterations(1)]);
+
+        app(YtDlpContract::class)->download('https://e.com/v', [], fn () => null, fn () => false);
+
+        Process::assertRan(fn (PendingProcess $process) => $process->timeout === YtDlp::PROBE_TIMEOUT);
+    });
+
+    it('stops when asked and returns false', function () {
+        Process::fake(['*' => Process::describe()->output('line 1')->output('line 2')->iterations(10)]);
+        $checks = 0;
+
+        $completed = app(YtDlpContract::class)->download('https://e.com/v', [], fn () => null, function () use (&$checks) {
+            return ++$checks === 3;
+        });
+
+        expect($completed)->toBeFalse()->and($checks)->toBe(3);
+        Sleep::assertSleptTimes(2);
+    });
+
+    it('maps a failed download and logs stderr', function () {
+        Log::spy();
+        Process::fake(['*' => Process::describe()->errorOutput('ERROR: [youtube] abc: Private video')->exitCode(1)->iterations(1)]);
+
+        expect(fn () => app(YtDlpContract::class)->download('https://e.com/v', [], fn () => null, fn () => false))
+            ->toThrow(YtDlpException::class, __('ytd.errors.private'));
+
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'yt-dlp download failed'
+            && str_contains($context['stderr'], 'Private video'));
+    });
+
+    it('falls back to a generic download error', function () {
+        Process::fake(['*' => Process::describe()->errorOutput('ERROR: weird')->exitCode(2)->iterations(1)]);
+
+        expect(fn () => app(YtDlpContract::class)->download('https://e.com/v', [], fn () => null, fn () => false))
+            ->toThrow(YtDlpException::class, __('ytd.errors.download_failed'));
+    });
 });

@@ -42,3 +42,20 @@ it('has a translation for every key', function (string $key) {
     'unsupported', 'private', 'unavailable', 'login_required', 'bot', 'geo', 'members_only',
     'paid', 'premiere', 'live_not_started', 'network', 'timeout', 'playlist', 'unknown',
 ]);
+
+it('maps max-filesize aborts with the configured limit', function () {
+    config(['ytd.file_max_mb' => 42]);
+    $mapper = new ErrorMapper;
+    $output = '[download] File is larger than max-filesize (52000000 bytes > 44040192 bytes). Aborting.';
+
+    expect($mapper->key($output))->toBe('too_large')
+        ->and($mapper->message($output))->toBe(__('ytd.errors.too_large', ['max' => 42]));
+});
+
+it('uses the given fallback key', function () {
+    $mapper = new ErrorMapper;
+
+    expect($mapper->key('something odd', 'download_failed'))->toBe('download_failed')
+        ->and($mapper->message('something odd', 'download_failed'))->toBe(__('ytd.errors.download_failed'))
+        ->and($mapper->message('Private video', 'download_failed'))->toBe(__('ytd.errors.private'));
+});

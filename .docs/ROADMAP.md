@@ -12,10 +12,10 @@ Already done (setup): Laravel 13 + Sail (`.docker/dev/`, yt-dlp + deno + queue/s
 - [x] **2.2 Format selection** — Read: §Options, §FormatMapping. `FormatSelector`, options canonicalization, `DownloadOptionsRequest` rules. Unit tests for every mode/combination + non-YouTube.
 
 ## Phase 3 — Downloads
-- [ ] **3.1 Model & cache** — Read: §DataModel, §Cache. Migration, `Download` model (ULID, casts), `DownloadStatus` enum, `CacheKey`, lookup service. Tests for the 3 cache cases + missing file.
-- [ ] **3.2 Storage manager** — Read: §Storage. `StorageManager` (kept total, eviction with lock, ephemeral, file_max check, pre-check from estimates). Unit tests: eviction order, oversize single file evicts nothing, new file never evicted.
-- [ ] **3.3 Download job** — Read: §Job, §Storage, §Testing. `DownloadJob`, progress line parser (separate class, unit-tested), throttled DB writes, cancellation polling, error mapping. Tests with `FakeYtDlp`.
-- [ ] **3.4 Endpoints** — Read: §Routes, §Probe, §Cache, §Storage (pre-check). `POST /probe`, `POST /downloads`, `POST /downloads/{id}/cancel`, `GET /downloads/{id}/file` (ephemeral delete after send). Feature tests.
+- [x] **3.1 Model & cache** — Read: §DataModel, §Cache. Migration, `Download` model (ULID, casts), `DownloadStatus` enum, `CacheKey`, lookup service. Tests for the 3 cache cases + missing file.
+- [x] **3.2 Storage manager** — Read: §Storage. `StorageManager` (kept total, eviction with lock, ephemeral, file_max check, pre-check from estimates). Unit tests: eviction order, oversize single file evicts nothing, new file never evicted.
+- [x] **3.3 Download job** — Read: §Job, §Storage, §Testing. `DownloadJob`, progress line parser (separate class, unit-tested), throttled DB writes, cancellation polling, error mapping. Tests with `FakeYtDlp`.
+- [x] **3.4 Endpoints** — Read: §Routes, §Probe, §Cache, §Storage (pre-check). `POST /probe`, `POST /downloads`, `POST /downloads/{id}/cancel`, `GET /downloads/{id}/file` (ephemeral delete after send). Feature tests.
 
 ## Phase 4 — UI & progress
 - [ ] **4.1 SSE** — Read: §SSE, §Routes. Events endpoint. Feature test (stream content for a terminal row; use small loop cap via config in tests).

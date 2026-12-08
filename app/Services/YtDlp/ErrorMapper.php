@@ -12,6 +12,7 @@ final class ErrorMapper
      * les plus spécifiques d'abord. Nouvelle erreur : ajouter une ligne ici + la clé dans lang/fr/ytd.php.
      */
     private const array PATTERNS = [
+        '/larger than max-filesize/' => 'too_large',
         '/confirm you.?re not a bot/' => 'bot',
         '/members[- ]only|join this channel|available to this channel.?s members/' => 'members_only',
         '/requires payment|available for (purchase|rental)|paid content/' => 'paid',
@@ -25,12 +26,15 @@ final class ErrorMapper
         '/unable to download webpage|failed to resolve|name or service not known|temporary failure in name resolution|connection (refused|reset)|network is unreachable|timed out/' => 'network',
     ];
 
-    public function message(string $stderr): string
+    /**
+     * @param  string  $fallback  clé utilisée si aucun motif ne correspond
+     */
+    public function message(string $stderr, string $fallback = 'unknown'): string
     {
-        return __('ytd.errors.'.$this->key($stderr));
+        return __('ytd.errors.'.$this->key($stderr, $fallback), ['max' => config('ytd.file_max_mb')]);
     }
 
-    public function key(string $stderr): string
+    public function key(string $stderr, string $fallback = 'unknown'): string
     {
         foreach (self::PATTERNS as $pattern => $key) {
             if (preg_match($pattern.'iu', $stderr) === 1) {
@@ -38,6 +42,6 @@ final class ErrorMapper
             }
         }
 
-        return 'unknown';
+        return $fallback;
     }
 }

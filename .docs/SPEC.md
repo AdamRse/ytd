@@ -39,7 +39,7 @@ Accept: full URL (any site) or bare YouTube ID `^[A-Za-z0-9_-]{11}$` → `https:
 
 ## §Probe
 `YtDlp::probe(url): ProbeResult` → `yt-dlp -J --no-playlist --no-warnings -- {url}` (timeout 60s).
-`ProbeResult` (readonly DTO): `extractor` (`extractor_key`), `id`, `title`, `thumbnail`, `duration`, `webpageUrl`, `isYoutube` (extractor_key === 'Youtube'), `heights` (distinct video heights available, desc), `estimates` (format_id → filesize ?? filesize_approx ?? null).
+`ProbeResult` (readonly DTO): `extractor` (`extractor_key`), `id`, `title`, `thumbnail`, `duration`, `webpageUrl`, `isYoutube` (extractor_key === 'Youtube'), `heights` (distinct video heights available, desc), `formats` (list of `{id, height ?int, video bool (height known && vcodec ≠ none), audio bool (acodec ≠ none, missing → true), size ?int (filesize ?? filesize_approx)}`).
 Stored in cache 15 min under token (ULID) so `start` never re-probes. Errors (unsupported URL, private video…) → mapped to a French message, raw stderr logged.
 Classes in `App\Services\YtDlp\`: `YtDlpContract` (bound to `YtDlp` in `AppServiceProvider`), `YtDlp`, `ProbeResult::fromArray()`, `YtDlpException` (message = French, user-displayable). `ErrorMapper`: ordered regex → key table `ytd.errors.*` (add an error = one line + one translation); keys also `timeout`, `playlist`, `unknown` (fallback, also invalid JSON). `heights` excludes `vcodec: none` (audio, storyboards).
 
@@ -71,6 +71,7 @@ On start:
 2. `queued|running|processing` row with same key → return it (attach to existing job).
 3. else create row `queued`, dispatch `DownloadJob`.
 `done` row whose file is missing → mark failed (`error`=expired) and go to 3.
+Implementation: `App\Services\Downloads\CacheKey::for(probe, canonicalOptions)`; `DownloadLookup::reusable(key): ?Download` does cases 1–2 + missing file (`error` = `__('ytd.errors.expired')`, `file_path` null); case 3 (create + dispatch) is done by the start endpoint (§Routes). `Download::absolutePath()`/`fileExists()`; `DownloadStatus::active()`/`isTerminal()`; `DownloadFactory` states `running()`, `done(size)`, `failed(error)`.
 
 ## §Storage
 Files: `{downloads_path}/{ulid}.{ext}`. Kept = `done && !ephemeral`.
@@ -79,7 +80,8 @@ After a job finishes with size S:
 - `S > storage_max` → `ephemeral=true`; evict nothing. Deleted when served (after response sent, `defer()`/terminable) or after `ephemeral_ttl`.
 - else: while `sum(kept sizes) > storage_max` → delete oldest kept (`finished_at` asc), excluding the new file; set their row status failed + `file_path=null` (or delete rows — keep rows, cheap, allow history).
 Eviction runs in the job inside a `Cache::lock('ytd-storage')` (file lock) to avoid races between workers.
-Pre-check before queueing: if probe estimate for selected formats is known and > file_max → reject with French message (no job).
+Pre-check before queueing (`StorageManager::exceedsFileMax(probe, options)`): YouTube video mode only (audio size after conversion unpredictable; `--max-filesize` + post-check cover it). Lower-bound estimate at the retained height (max probe height ≤ requested): min over known-size video formats of (combined size | video size + smallest known audio-only size); unknown → no reject; estimate > file_max → reject with `ytd.errors.too_large` (no job).
+Implementation: `App\Services\Downloads\StorageManager`: `keptBytes()`; `admit(Download)` called at job end with `file_path`/`size` set — under the lock, applies the rules above and saves the final status itself (`done` + progress 100 + `finished_at` + `ephemeral`, or `failed` with `ytd.errors.too_large`); evicted rows get `error` = `ytd.errors.expired`. Prod: the cache lock dir must be shared between web and worker containers.
 
 ## §Job
 `DownloadJob` on queue `downloads`, `$tries=1`, `$timeout=config job_timeout`, `failed()` sets status failed.
@@ -89,6 +91,7 @@ Run: status running → `YtDlp::download(url, args, onLine)` using `Process::sta
 - `YTDF path` → final file path.
 Every loop iteration (≤1s) reload `cancel_requested`; if true → `$process->stop()`, delete partial files `{ulid}.*`, status cancelled. (Web and worker are separate containers: **never** kill by PID.)
 Exit ≠ 0 → failed, map stderr to French message (`ERROR: … Unsupported URL`, `Private video`, `File is larger than max-filesize`, `Sign in to confirm` → "YouTube bloque la requête, réessayez plus tard", default generic). Success → size, file_name, §Storage, status done.
+Implementation: `DownloadJob(Download, ProbeResult)` (probe passed by the start endpoint, no re-probe), `failOnTimeout`; skips rows no longer `queued`; `cancel_requested` before start → cancelled without running. `YtDlpContract::download(url, args, onLine, shouldStop): bool` (false = stopped; throws `YtDlpException` on exit ≠ 0, stderr mapped with fallback `ytd.errors.download_failed`, logged): loop every `POLL_MILLISECONDS` (500, `Sleep` facade) calling `shouldStop` + `ensureNotTimedOut`; process timeout = `max(60, job_timeout - 30)` so yt-dlp is killed before the worker (→ `ytd.errors.download_timeout`). `ProgressParser::parse(line)` → `Progress(percent, speed, eta)` | `Processing` | `FileReady(path)` | null (`NA`/`None` → null). Exit 0 without `YTDF` (yt-dlp `--max-filesize` aborts with exit 0) → failed, last output lines mapped (`larger than max-filesize` → `ytd.errors.too_large`). Partial files `{ulid}.*` deleted on cancel **and** failure. Success → `file_path` = basename, `file_name` = `FileName::for(title, ext)` (forbidden/control chars removed, ≤150 chars, fallback `video`), `size`, then `StorageManager::admit()`. `failed()` → failed (`download_failed`) unless already terminal. Dev worker: `queue:listen --queue=downloads,default`.
 
 ## §Routes
 All `access` middleware except login. JSON endpoints return French `message` on 4xx.
@@ -103,6 +106,7 @@ All `access` middleware except login. JSON endpoints return French `message` on 
 | POST | /downloads/{id}/cancel | set `cancel_requested` (if not terminal) |
 | GET | /downloads/{id}/file | serve file as attachment with `file_name` (UTF-8 `filename*`); 410 if gone; ephemeral → delete after send, set `served_at` |
 CSRF on all POST (token in `<meta name="csrf-token">`, JS sends `X-CSRF-TOKEN`).
+Implementation: `ProbeController` (invokable, `ProbeRequest`: `url` required ≤2048, normalized via `UrlNormalizer`, invalid → `ytd.errors.invalid_url`, playlist-only → `ytd.errors.playlist`); `DownloadController@store|cancel|file`, `{download}` constrained by `whereUlid`. All JSON errors are 422 `ValidationException` (`message` + `errors.{field}`): yt-dlp probe error → `url`, pre-check → `options`. `store`: lookup + create run under `Cache::lock('ytd-start:{cache_key}')` (no duplicate job on double click), returns `{id, status}`. `cancel`: `queued` → `cancelled` at once (conditional UPDATE; the job also starts with a conditional `queued → running` UPDATE), active → `cancel_requested`, terminal → unchanged; always 200 `{id, status}`. `file`: only `done` with file present, else 410 `ytd.errors.expired`; sets `served_at`; ephemeral → `file_path` null (row stays `done`) and `deleteFileAfterSend()`.
 
 ## §SSE
 `GET /downloads/{id}/events` → `response()->stream()` (or `response()->eventStream()` if available), headers `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`.
@@ -147,7 +151,7 @@ Documented in README (not in repo config): `proxy_pass http://127.0.0.1:8080`, f
 
 ## §Testing
 Tools: Pest 5 (PHP), Vitest + jsdom (JS). Rules in AGENTS.md §Tests.
-- `YtDlp` bound in container via interface `YtDlpContract`; tests use `Tests\Fakes\FakeYtDlp` (`withFixture('youtube'|'instagram')`, `failing(msg)`, `probedUrls`; canned probe JSON fixtures in `tests/Fixtures/ytdlp/`, scripted progress lines, creates a dummy file). `YtDlp` itself tested with `Process::fake()` (assert argv).
+- `YtDlp` bound in container via interface `YtDlpContract`; tests use `Tests\Fakes\FakeYtDlp` (`withFixture('youtube'|'instagram')`, `failing(msg)`, `probedUrls`, `downloads` (url+args), `scriptDownload(lines, size, ext)` (lines may be Closures, `{file}` placeholder), `failDownload(msg)`; canned probe JSON fixtures in `tests/Fixtures/ytdlp/`, scripted progress lines, creates a dummy file). `YtDlp` itself tested with `Process::fake()` (assert argv).
 - `Queue::fake()` for start endpoint; run job synchronously in job tests with temp downloads dir (`Storage::fake` or config override).
 - `tests/Unit` also extends `TestCase` (app booted for `__()`/facades), without `RefreshDatabase`.
 - SQLite in-memory (`phpunit.xml`), `RefreshDatabase` on Feature tests.

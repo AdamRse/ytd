@@ -8,8 +8,10 @@ namespace App\Services\YtDlp;
 final readonly class ProbeResult
 {
     /**
+     * Formats : size = filesize ?? filesize_approx (octets) ; video/audio = présence de la piste.
+     *
      * @param  list<int>  $heights  hauteurs vidéo distinctes, ordre décroissant
-     * @param  array<string, int|null>  $estimates  format_id → taille estimée en octets
+     * @param  list<array{id: string, height: int|null, video: bool, audio: bool, size: int|null}>  $formats
      */
     public function __construct(
         public string $extractor,
@@ -20,7 +22,7 @@ final readonly class ProbeResult
         public string $webpageUrl,
         public bool $isYoutube,
         public array $heights,
-        public array $estimates,
+        public array $formats,
     ) {}
 
     /**
@@ -40,7 +42,7 @@ final readonly class ProbeResult
             webpageUrl: (string) ($json['webpage_url'] ?? ''),
             isYoutube: $extractor === 'Youtube',
             heights: self::heights($formats),
-            estimates: self::estimates($formats),
+            formats: self::formats($formats),
         );
     }
 
@@ -72,21 +74,31 @@ final readonly class ProbeResult
 
     /**
      * @param  array<int, mixed>  $formats
-     * @return array<string, int|null>
+     * @return list<array{id: string, height: int|null, video: bool, audio: bool, size: int|null}>
      */
-    private static function estimates(array $formats): array
+    private static function formats(array $formats): array
     {
-        $estimates = [];
+        $result = [];
 
         foreach ($formats as $format) {
             if (! is_array($format) || ! isset($format['format_id'])) {
                 continue;
             }
 
+            $height = is_int($format['height'] ?? null) && $format['height'] > 0 ? $format['height'] : null;
             $size = $format['filesize'] ?? $format['filesize_approx'] ?? null;
-            $estimates[(string) $format['format_id']] = is_numeric($size) ? (int) $size : null;
+
+            $result[] = [
+                'id' => (string) $format['format_id'],
+                'height' => $height,
+                // Même règle que heights() : vcodec absent mais hauteur connue → vidéo.
+                'video' => $height !== null && ($format['vcodec'] ?? null) !== 'none',
+                // acodec absent → inconnu, supposé présent.
+                'audio' => ($format['acodec'] ?? null) !== 'none',
+                'size' => is_numeric($size) ? (int) $size : null,
+            ];
         }
 
-        return $estimates;
+        return $result;
     }
 }
