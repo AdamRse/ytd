@@ -19,7 +19,7 @@ final class ErrorMapper
         '/premieres in|premiere will begin/' => 'premiere',
         '/live event will begin|has not started yet|is upcoming/' => 'live_not_started',
         '/private video|video is private|this account is private/' => 'private',
-        '/confirm your age|age[- ]restricted|inappropriate for some users|login required|requires authentication|sign in to view/' => 'login_required',
+        '/confirm your age|age[- ]restricted|inappropriate for some users|login required|requires authentication|sign in to view|only works when logged.?in|account credentials/' => 'login_required',
         '/available in your country|geo[- ]?restrict/' => 'geo',
         '/unsupported url/' => 'unsupported',
         '/video unavailable|has been removed|does not exist|no longer available|http error 404|account .* terminated/' => 'unavailable',

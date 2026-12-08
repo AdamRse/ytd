@@ -1,6 +1,8 @@
-@import 'tailwindcss';
+/* Classes cherchées uniquement dans les vues et le JS de l'application (pas la doc ni les vues compilées). */
+@import 'tailwindcss' source(none);
 
-@source '../../storage/framework/views/*.php';
+@source '../views';
+@source '../js';
 
 /* Jetons du thème : modifier ces valeurs restyle toute l'application. */
 @theme {

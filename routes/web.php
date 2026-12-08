@@ -14,7 +14,6 @@ Route::post('/login', [LoginController::class, 'store'])->name('login.store');
 Route::middleware('access')->group(function (): void {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
-    // Page minimale, complétée à l'étape 4.2.
     Route::view('/', 'home')->name('home');
 
     Route::post('/probe', ProbeController::class)->name('probe');

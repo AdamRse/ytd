@@ -15,6 +15,7 @@ it('maps yt-dlp stderr to an error key', function (string $stderr, string $key) 
     ['ERROR: unable to download video data: HTTP Error 404: Not Found', 'unavailable'],
     ['ERROR: [youtube] abc: Sign in to confirm your age. This video may be inappropriate for some users.', 'login_required'],
     ['ERROR: [instagram] xyz: Requested content is not available, rate-limit reached or login required.', 'login_required'],
+    ['ERROR: [vimeo] 76979871: The web client only works when logged-in. Use --cookies, --cookies-from-browser, --username and --password, --netrc-cmd, or --netrc (vimeo) to provide account credentials.', 'login_required'],
     ['ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.', 'bot'],
     ['ERROR: [youtube] abc: Sign in to confirm you\'re not a bot.', 'bot'],
     ['ERROR: [youtube] abc: The uploader has not made this video available in your country', 'geo'],
