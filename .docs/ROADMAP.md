@@ -4,7 +4,7 @@ One step per conversation (see AGENTS.md §Workflow). Each step: **Read** = SPEC
 Already done (setup): Laravel 13 + Sail (`.docker/dev/`, yt-dlp + deno + queue/scheduler supervisor programs), `.env`/`.env.example` with `YTD_*` keys, SQLite, Pest 5 (`tests/Pest.php`), Vitest + jsdom (`vitest.config.js`, `tests/js/`). Example tests are placeholders: delete them once real tests exist.
 
 ## Phase 1 — Foundation
-- [ ] **1.1 Config & base** — Read: §Config, §Theme, §Frontend (layout only). Create `config/ytd.php`; SQLite WAL/busy_timeout; `lang/fr/` (`ytd.php` for app strings, copy needed framework files: validation, auth, passwords, pagination); theme tokens in `app.css`; `layouts/app.blade.php`; remove `welcome.blade.php` + its route; `downloads` dir + `.gitignore`; dev supervisor `numprocs` for queue from `YTD_WORKERS`. Verify `sail up`, `yt-dlp --version` in container. Tests: config values from env, SQLite pragmas applied, locale `fr`, layout renders.
+- [x] **1.1 Config & base** — Read: §Config, §Theme, §Frontend (layout only). Create `config/ytd.php`; SQLite WAL/busy_timeout; `lang/fr/` (`ytd.php` for app strings, copy needed framework files: validation, auth, passwords, pagination); theme tokens in `app.css`; `layouts/app.blade.php`; remove `welcome.blade.php` + its route; `downloads` dir + `.gitignore`; dev supervisor `numprocs` for queue from `YTD_WORKERS`. Verify `sail up`, `yt-dlp --version` in container. Tests: config values from env, SQLite pragmas applied, locale `fr`, layout renders.
 - [ ] **1.2 Auth** — Read: §Auth, §Routes. Middleware, login view/controller, throttle, logout, `ytd:password` command, TrustProxies. Tests: login ok/ko/throttled, guard redirect + 401 JSON, command writes `.env`.
 
 ## Phase 2 — yt-dlp core

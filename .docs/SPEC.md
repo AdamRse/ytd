@@ -23,6 +23,7 @@ Light by design: no Redis/MySQL, no websockets, no JS framework.
 | downloads_path | — | storage_path('app/downloads') | not env |
 
 SQLite: set `journal_mode=wal`, `busy_timeout=5000` in `config/database.php` (concurrent web/worker writes). Session & cache drivers: `file` (keeps SQLite writes for jobs only).
+Dev: `compose.yaml` passes `YTD_WORKERS` to the container; supervisord `numprocs=%(ENV_YTD_WORKERS)s` (change → `sail up -d --force-recreate`).
 
 ## §Auth
 - Middleware `EnsureAccessGranted` (alias `access`) on all routes except `GET/POST /login`. Checks `session('ytd.granted') === true`, else redirect `/login` (JSON/SSE → 401).
@@ -107,7 +108,7 @@ CSRF on all POST (token in `<meta name="csrf-token">`, JS sends `X-CSRF-TOKEN`).
 - Each open stream holds one PHP thread: FrankenPHP `num_threads` sized accordingly (§Docker). Dev: `PHP_CLI_SERVER_WORKERS=4`.
 
 ## §Frontend
-Layout `resources/views/layouts/app.blade.php` (Vite `app.css`, `app.js`), mobile-first, single column, max-w-xl.
+Layout `resources/views/layouts/app.blade.php` (Vite `app.css`, `app.js`), mobile-first, single column, max-w-xl. Pages `@extends('layouts.app')`, fill `@section('content')`, set `@section('page', '<name>')` (→ `body[data-page]`), optional `$title`. CSRF token in `<meta name="csrf-token">`.
 Pages: `auth/login.blade.php`, `home.blade.php` (components in `resources/views/components/`).
 Home states (one page, JS toggles sections via `hidden`): input → probing (spinner) → preview (thumbnail, title, duration, options form; options hidden if `!isYoutube`, show "format par défaut") → progress (bar, %, speed, ETA, status label, Annuler) → done ("Télécharger" button + "Nouveau téléchargement") / error (message + retry).
 Audio/video toggle shows matching option fields. Height select filled from probe `heights`.
@@ -115,7 +116,7 @@ JS modules: `resources/js/app.js` (entry, init by `data-page`), `lib/http.js` (f
 Accessibility: labels, `aria-live` on status, progress `role=progressbar` with `aria-valuenow`.
 
 ## §Theme
-Tailwind v4: tokens in `resources/css/app.css` `@theme`: `--color-primary`, `--color-primary-hover`, `--color-primary-contrast`, `--color-surface`, `--color-surface-alt`, `--color-border`, `--color-text`, `--color-muted`, `--color-success`, `--color-danger`, `--color-warning`. Dark-ish neutral default theme. Changing these values must restyle the whole app.
+Tailwind v4: tokens in `resources/css/app.css` `@theme`: `--color-primary`, `--color-primary-hover`, `--color-primary-contrast`, `--color-surface`, `--color-surface-alt`, `--color-border`, `--color-text`, `--color-muted`, `--color-success`, `--color-danger`, `--color-warning`. Dark-ish neutral default theme, soft red primary, system font stack (no web fonts). Changing these values must restyle the whole app.
 
 ## §YtDlpUpdate
 Command `ytd:update-ytdlp` → `{bin} -U`; log version before/after. Scheduled daily 04:00 if `ytdlp_auto_update`, `withoutOverlapping()`. Prod: binary lives on shared volume `/opt/ytdlp` (mounted in web, worker, scheduler) so one update serves all; entrypoint copies the image's bundled binary there if missing. Also exposes current version in footer (cached 1h).
