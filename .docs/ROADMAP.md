@@ -5,7 +5,7 @@ Already done (setup): Laravel 13 + Sail (`.docker/dev/`, yt-dlp + deno + queue/s
 
 ## Phase 1 — Foundation
 - [x] **1.1 Config & base** — Read: §Config, §Theme, §Frontend (layout only). Create `config/ytd.php`; SQLite WAL/busy_timeout; `lang/fr/` (`ytd.php` for app strings, copy needed framework files: validation, auth, passwords, pagination); theme tokens in `app.css`; `layouts/app.blade.php`; remove `welcome.blade.php` + its route; `downloads` dir + `.gitignore`; dev supervisor `numprocs` for queue from `YTD_WORKERS`. Verify `sail up`, `yt-dlp --version` in container. Tests: config values from env, SQLite pragmas applied, locale `fr`, layout renders.
-- [ ] **1.2 Auth** — Read: §Auth, §Routes. Middleware, login view/controller, throttle, logout, `ytd:password` command, TrustProxies. Tests: login ok/ko/throttled, guard redirect + 401 JSON, command writes `.env`.
+- [x] **1.2 Auth** — Read: §Auth, §Routes. Middleware, login view/controller, throttle, logout, `ytd:password` command, TrustProxies. Tests: login ok/ko/throttled, guard redirect + 401 JSON, command writes `.env`.
 
 ## Phase 2 — yt-dlp core
 - [ ] **2.1 YtDlp service & probe** — Read: §Input, §Probe, §Testing. `YtDlpContract`, `YtDlp` (Process facade, argv), `ProbeResult` DTO, `UrlNormalizer`, error→French message mapper, `FakeYtDlp` + fixtures (YouTube JSON, Instagram-like JSON). Tests: URL normalizer dataset (URLs, bare IDs, invalid), probe argv via `Process::fake()`, JSON→DTO mapping, error mapping dataset.

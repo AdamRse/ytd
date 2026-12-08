@@ -26,6 +26,6 @@ it('renders the layout', function () {
         ->assertDontSee('<script>', false);
 });
 
-it('no longer serves the welcome page', function () {
-    $this->get('/')->assertNotFound();
+it('no longer ships the welcome page', function () {
+    expect(view()->exists('welcome'))->toBeFalse();
 });

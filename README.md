@@ -31,6 +31,24 @@ Le worker de file d'attente et le scheduler tournent automatiquement dans le con
 
 Tests : `sail artisan test` (Pest), `sail npm run test:js` (Vitest).
 Commandes utiles : `sail bin pint`, `sail shell`, `sail logs -f`, `sail down`.
+Changer `YTD_WORKERS` : modifier `.env` puis `sail up -d --force-recreate`.
+
+## Commandes artisan
+
+En dev, préfixer par `sail` (`sail artisan …`).
+
+| Commande | Rôle |
+|---|---|
+| `artisan ytd:password` | demande le mot de passe d'accès (masqué, 8 caractères min., confirmation) et écrit `YTD_PASSWORD_HASH` dans `.env` |
+| `artisan ytd:password --show` | affiche seulement le hash, sans toucher `.env` (pour un fichier d'env de prod) |
+| `artisan migrate` | crée / met à jour les tables SQLite |
+| `artisan test [--filter=X]` | lance les tests Pest |
+| `artisan queue:failed` | liste les jobs de téléchargement en échec |
+| `artisan queue:retry all` / `queue:flush` | relance / supprime les jobs en échec |
+| `artisan schedule:list` | liste les tâches planifiées |
+| `artisan optimize:clear` | vide les caches (config, routes, vues) après un changement de `.env` en prod |
+| `artisan pail` | suit les logs de l'application en direct |
+| `artisan tinker` | console PHP dans le contexte de l'application |
 
 ## Configuration
 
