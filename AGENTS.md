@@ -9,12 +9,16 @@ Web UI for yt-dlp. Laravel 13, Blade, Tailwind v4, vanilla JS, SQLite, database 
   2. Only the `docs/SPEC.md` sections listed in that step (`§Name`).
   3. Only the files listed in that step + files you are about to modify.
 - Do not explore the codebase broadly; use targeted search (grep) instead of reading whole directories.
+- **Before any code** (no file edits until all 3 are done):
+  1. Plan: list the files to create/modify, the classes/methods, tests, and open points.
+  2. Ask the user via a form (AskUserQuestion tool): every open point as a question with suggested options, recommended one first. Show the plan summary in the questions where useful.
+  3. Once everything is decided: create a new git branch from up-to-date `main`: `step/<n.n>-<short-slug>` (e.g. `step/1.2-auth`). Never code on `main`.
 - End of step:
   1. `sail artisan test` green, `sail bin pint --dirty` run.
   2. Check the step box in `docs/ROADMAP.md`. If implementation deviates from SPEC, update `docs/SPEC.md` (concise) — the next agent relies on it.
   3. Give the user a 3-5 line summary + how to manually check it.
   4. Do not commit unless the user asks.
-- If a step is too big or ambiguous, ask before coding. Do not start the next step.
+- If a step is too big, propose splitting it in the form. Do not start the next step.
 
 ## Commands (never install anything on the host; everything runs in containers)
 - `./vendor/bin/sail up -d` / `sail down` (alias `sail` = `./vendor/bin/sail`)
