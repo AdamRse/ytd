@@ -1,0 +1,56 @@
+# YTD
+
+Interface web pour télécharger des vidéos (YouTube et autres sites supportés par [yt-dlp](https://github.com/yt-dlp/yt-dlp)).
+Laravel 13 · Blade · Tailwind · SQLite · conteneurisé avec Docker. Aucune dépendance à installer sur la machine hôte hormis Docker.
+
+## Développement (Laravel Sail)
+
+Prérequis : Docker + Docker Compose.
+
+```bash
+git clone <repo> ytd && cd ytd
+
+# Dépendances PHP sans PHP sur l'hôte
+docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd)":/var/www/html -w /var/www/html \
+    laravelsail/php84-composer:latest composer install --ignore-platform-reqs
+
+cp .env.example .env
+alias sail='./vendor/bin/sail'      # à mettre dans ~/.bashrc
+
+sail build                          # image de dev (PHP, ffmpeg, yt-dlp, deno)
+sail up -d
+sail artisan key:generate
+touch database/database.sqlite && sail artisan migrate
+sail artisan ytd:password           # définit le mot de passe d'accès
+sail npm install
+sail npm run dev                    # Vite (HMR), laisser tourner
+```
+
+Application : http://localhost (port modifiable via `APP_PORT` dans `.env`).
+Le worker de file d'attente et le scheduler tournent automatiquement dans le conteneur (supervisord).
+
+Commandes utiles : `sail artisan test`, `sail bin pint`, `sail shell`, `sail logs -f`, `sail down`.
+
+## Configuration
+
+Variables `YTD_*` dans `.env` (détail : `docs/SPEC.md` §Config) :
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `YTD_PASSWORD_HASH` | — | hash du mot de passe (`sail artisan ytd:password`) |
+| `YTD_STORAGE_MAX_MB` | 5120 | taille totale des fichiers conservés en cache |
+| `YTD_FILE_MAX_MB` | 2048 | taille max d'un fichier |
+| `YTD_EPHEMERAL_TTL_MINUTES` | 60 | durée de vie d'un fichier trop gros pour le cache |
+| `YTD_WORKERS` | 1 | téléchargements simultanés |
+| `YTD_JOB_TIMEOUT` | 3600 | durée max d'un téléchargement (s) — `DB_QUEUE_RETRY_AFTER` doit être supérieur |
+| `YTD_YTDLP_AUTO_UPDATE` | true | mise à jour quotidienne de yt-dlp |
+
+Couleurs de l'interface : variables `--color-*` dans `resources/css/app.css` (`@theme`).
+
+## Production
+
+> À compléter (roadmap étape 6.2) : image FrankenPHP, `compose.prod.yaml`, configuration du nginx de l'hôte (dont SSE), mise à jour, sauvegardes.
+
+## Documentation agent IA
+
+`AGENTS.md` (règles + workflow), `docs/SPEC.md` (spécifications techniques), `docs/ROADMAP.md` (étapes).

@@ -1,0 +1,146 @@
+# YTD — technical spec
+
+Single-user web UI around yt-dlp. No accounts; one shared password. Sections are referenced from ROADMAP as `§Name`.
+
+## §Overview
+Flow: login → paste URL/ID → **probe** (metadata + available formats) → choose options → **start** → job queued → progress via **SSE** → "Télécharger" button → file served.
+Components: `web` (HTTP, FrankenPHP in prod), `worker` (`queue:work`, runs yt-dlp/ffmpeg), `scheduler` (`schedule:work`). Shared: SQLite DB, downloads dir, yt-dlp binary dir.
+Light by design: no Redis/MySQL, no websockets, no JS framework.
+
+## §Config
+`config/ytd.php`, all from env:
+
+| Key | Env | Default | Meaning |
+|---|---|---|---|
+| password_hash | YTD_PASSWORD_HASH | '' | bcrypt hash; empty → login always fails + log warning |
+| storage_max_mb | YTD_STORAGE_MAX_MB | 5120 | total size of kept files |
+| file_max_mb | YTD_FILE_MAX_MB | 2048 | max size of one file (independent of storage_max) |
+| ephemeral_ttl | YTD_EPHEMERAL_TTL_MINUTES | 60 | lifetime of non-kept files (§Storage) |
+| workers | YTD_WORKERS | 1 | number of worker processes/replicas (prod compose + dev supervisor `numprocs`) |
+| job_timeout | YTD_JOB_TIMEOUT | 3600 | seconds; `DB_QUEUE_RETRY_AFTER` must be > this |
+| ytdlp_bin | YTD_YTDLP_BIN | /usr/local/bin/yt-dlp | dev; prod `/opt/ytdlp/yt-dlp` (shared volume) |
+| ytdlp_auto_update | YTD_YTDLP_AUTO_UPDATE | true | daily self-update (§YtDlpUpdate) |
+| downloads_path | — | storage_path('app/downloads') | not env |
+
+SQLite: set `journal_mode=wal`, `busy_timeout=5000` in `config/database.php` (concurrent web/worker writes). Session & cache drivers: `file` (keeps SQLite writes for jobs only).
+
+## §Auth
+- Middleware `EnsureAccessGranted` (alias `access`) on all routes except `GET/POST /login`. Checks `session('ytd.granted') === true`, else redirect `/login` (JSON/SSE → 401).
+- `POST /login`: `Hash::check(input, config hash)`; on success `session()->regenerate()`, set flag, redirect intended. Throttle `5/min` per IP (`RateLimiter`). Generic error message.
+- Duration: `SESSION_LIFETIME=43200` (30 days, idle-based: each request refreshes it). `expire_on_close=false`. Prod: `SESSION_SECURE_COOKIE=true`.
+- `POST /logout`: invalidate session.
+- Command `ytd:password {--show}`: prompts password (hidden, confirm), writes `YTD_PASSWORD_HASH='…'` into `.env` (replace or append; single quotes, hash contains `$`); `--show` only prints the hash (for prod env files).
+- `TrustProxies`: trust all (`*`) — app is reachable only through host nginx.
+
+## §Input
+Accept: full URL (any site) or bare YouTube ID `^[A-Za-z0-9_-]{11}$` → `https://www.youtube.com/watch?v={id}`. Trim; must be `http(s)` URL after normalization, max 2048 chars. `--no-playlist` always (playlist URL with `v=` → that video only; pure playlist → error "playlists non supportées").
+
+## §Probe
+`YtDlp::probe(url): ProbeResult` → `yt-dlp -J --no-playlist --no-warnings -- {url}` (timeout 60s).
+`ProbeResult` (readonly DTO): `extractor` (`extractor_key`), `id`, `title`, `thumbnail`, `duration`, `webpageUrl`, `isYoutube` (extractor_key === 'Youtube'), `heights` (distinct video heights available, desc), `estimates` (format_id → filesize ?? filesize_approx ?? null).
+Stored in cache 15 min under token (ULID) so `start` never re-probes. Errors (unsupported URL, private video…) → mapped to a French message, raw stderr logged.
+
+## §Options
+YouTube only; other sites: no options, yt-dlp default format.
+- `mode`: `video` | `audio`
+- video: `height` ∈ `best` ∪ probe heights; `container` ∈ `mp4` (default) | `webm` | `mkv`
+- audio: `audio_format` ∈ `mp3` (default) | `m4a` | `opus` | `flac` | `wav`; `audio_quality` ∈ `best` | `320` | `192` | `128` (kbps; ignored for flac/wav)
+Validated by a FormRequest. Canonical options = sorted assoc array with only relevant keys (non-YouTube → `[]`).
+
+## §FormatMapping
+`FormatSelector::args(ProbeResult, options): string[]` (pure, unit-tested). Common args: `--no-playlist --newline --no-colors --no-mtime -o {dir}/{ulid}.%(ext)s --max-filesize {file_max}M --progress-template "download:YTDP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s" --print after_move:YTDF %(filepath)s`.
+- video, H=height (omit filter if best): `-f "bv*[height<=H]+ba/b[height<=H]" --merge-output-format {container}`; for mp4 add `-S "vcodec:h264,acodec:m4a"` (avoid re-encoding: old CPU).
+- audio: `-f ba -x --audio-format {fmt} --audio-quality {q}K` (`best` → `0`).
+- non-YouTube: no `-f`.
+Never use `--recode-video` (CPU).
+
+## §DataModel
+Table `downloads` (model `Download`, ULID primary key):
+`id`, `url`, `extractor`, `source_id`, `title`, `options` (json), `cache_key` (index), `status` (enum `DownloadStatus`: queued, running, processing, done, failed, cancelled), `cancel_requested` (bool), `progress` (float 0–100, nullable = indeterminate), `speed` (int B/s, null), `eta` (int s, null), `file_path` (relative to downloads_path), `file_name` (display name: sanitized title + ext), `size` (bigint), `ephemeral` (bool), `error` (string, French), `served_at`, `finished_at`, timestamps.
+Terminal statuses: done, failed, cancelled.
+
+## §Cache
+`cache_key = sha1(extractor . ':' . source_id . ':' . json_encode(canonical options))`.
+On start:
+1. `done` row with same key and file present → return it (no job). Touch nothing else.
+2. `queued|running|processing` row with same key → return it (attach to existing job).
+3. else create row `queued`, dispatch `DownloadJob`.
+`done` row whose file is missing → mark failed (`error`=expired) and go to 3.
+
+## §Storage
+Files: `{downloads_path}/{ulid}.{ext}`. Kept = `done && !ephemeral`.
+After a job finishes with size S:
+- `S > file_max` → delete file, status failed ("fichier trop volumineux"). (yt-dlp `--max-filesize` usually catches it earlier; this is the post-merge check.)
+- `S > storage_max` → `ephemeral=true`; evict nothing. Deleted when served (after response sent, `defer()`/terminable) or after `ephemeral_ttl`.
+- else: while `sum(kept sizes) > storage_max` → delete oldest kept (`finished_at` asc), excluding the new file; set their row status failed + `file_path=null` (or delete rows — keep rows, cheap, allow history).
+Eviction runs in the job inside a `Cache::lock('ytd-storage')` (file lock) to avoid races between workers.
+Pre-check before queueing: if probe estimate for selected formats is known and > file_max → reject with French message (no job).
+
+## §Job
+`DownloadJob` on queue `downloads`, `$tries=1`, `$timeout=config job_timeout`, `failed()` sets status failed.
+Run: status running → `YtDlp::download(url, args, onLine)` using `Process` (no timeout beyond job's) → parse stdout lines:
+- `YTDP d t te sp eta` → progress = d/(t ?: te)*100 (null if both unknown); write to DB **at most once per second** (throttle in memory).
+- `[Merger]`/`[ExtractAudio]` lines → status processing, progress null.
+- `YTDF path` → final file path.
+Every loop iteration (≤1s) reload `cancel_requested`; if true → `$process->stop()`, delete partial files `{ulid}.*`, status cancelled. (Web and worker are separate containers: **never** kill by PID.)
+Exit ≠ 0 → failed, map stderr to French message (`ERROR: … Unsupported URL`, `Private video`, `File is larger than max-filesize`, `Sign in to confirm` → "YouTube bloque la requête, réessayez plus tard", default generic). Success → size, file_name, §Storage, status done.
+
+## §Routes
+All `access` middleware except login. JSON endpoints return French `message` on 4xx.
+| Method | Path | Action |
+|---|---|---|
+| GET/POST | /login | form / attempt |
+| POST | /logout | logout |
+| GET | / | main page |
+| POST | /probe | `{url}` → `{token, title, thumbnail, duration, isYoutube, heights}` |
+| POST | /downloads | `{token, options}` → `{id, status}` (§Cache) — 201 or 200 if reused |
+| GET | /downloads/{id}/events | SSE (§SSE) |
+| POST | /downloads/{id}/cancel | set `cancel_requested` (if not terminal) |
+| GET | /downloads/{id}/file | serve file as attachment with `file_name` (UTF-8 `filename*`); 410 if gone; ephemeral → delete after send, set `served_at` |
+CSRF on all POST (token in `<meta name="csrf-token">`, JS sends `X-CSRF-TOKEN`).
+
+## §SSE
+`GET /downloads/{id}/events` → `response()->stream()` (or `response()->eventStream()` if available), headers `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`.
+- Call `session()->save()` then stop using session before looping (don't hold session/locks).
+- Loop: every 1s re-read row (fresh query); if changed send `event: progress` `data: {status, progress, speed, eta, error}`; send `: ping` comment every 15s; on terminal status send final event (`done` includes `downloadUrl`) and close.
+- Hard cap 120s per connection then close; browser `EventSource` auto-reconnects (send `retry: 2000`). Stop when `connection_aborted()`.
+- Each open stream holds one PHP thread: FrankenPHP `num_threads` sized accordingly (§Docker). Dev: `PHP_CLI_SERVER_WORKERS=4`.
+
+## §Frontend
+Layout `resources/views/layouts/app.blade.php` (Vite `app.css`, `app.js`), mobile-first, single column, max-w-xl.
+Pages: `auth/login.blade.php`, `home.blade.php` (components in `resources/views/components/`).
+Home states (one page, JS toggles sections via `hidden`): input → probing (spinner) → preview (thumbnail, title, duration, options form; options hidden if `!isYoutube`, show "format par défaut") → progress (bar, %, speed, ETA, status label, Annuler) → done ("Télécharger" button + "Nouveau téléchargement") / error (message + retry).
+Audio/video toggle shows matching option fields. Height select filled from probe `heights`.
+JS modules: `resources/js/app.js` (entry, init by `data-page`), `lib/http.js` (fetch JSON + CSRF + 401 → reload), `pages/home.js`, `lib/progress.js` (EventSource wrapper; closes on terminal). Last active download id kept in `sessionStorage` to resume progress after reload.
+Accessibility: labels, `aria-live` on status, progress `role=progressbar` with `aria-valuenow`.
+
+## §Theme
+Tailwind v4: tokens in `resources/css/app.css` `@theme`: `--color-primary`, `--color-primary-hover`, `--color-primary-contrast`, `--color-surface`, `--color-surface-alt`, `--color-border`, `--color-text`, `--color-muted`, `--color-success`, `--color-danger`, `--color-warning`. Dark-ish neutral default theme. Changing these values must restyle the whole app.
+
+## §YtDlpUpdate
+Command `ytd:update-ytdlp` → `{bin} -U`; log version before/after. Scheduled daily 04:00 if `ytdlp_auto_update`, `withoutOverlapping()`. Prod: binary lives on shared volume `/opt/ytdlp` (mounted in web, worker, scheduler) so one update serves all; entrypoint copies the image's bundled binary there if missing. Also exposes current version in footer (cached 1h).
+
+## §Cleanup
+Command `ytd:cleanup`, scheduled every 15 min:
+- ephemeral files past TTL or served → delete;
+- rows `queued|running|processing` not updated for > job_timeout + 5 min → failed ("interrompu"), delete partials;
+- files in downloads dir without a matching active/kept row → delete;
+- rows older than 30 days in terminal state without file → delete.
+
+## §Docker
+Dev: Sail, `compose.yaml`, image from `docker/dev/` (Sail 8.6 runtime + yt-dlp + deno + supervisor programs queue/scheduler). Do not change Sail beyond `docker/dev/`.
+Prod (`docker/prod/`, `compose.prod.yaml`):
+- `Dockerfile` multi-stage: `node` stage → `npm ci && npm run build`; `composer` stage → `composer install --no-dev -o`; final `dunglas/frankenphp` (PHP ≥ 8.4, match dev minor if image exists) + `install-php-extensions pdo_sqlite pcntl intl opcache zip` + ffmpeg + python3 + yt-dlp binary + deno. Non-root user.
+- One image, 3 services: `web` (frankenphp, `Caddyfile`: HTTP only on :8080, `num_threads` ~8, `php_server`), `worker` (`php artisan queue:work --queue=downloads --tries=1 --timeout=${YTD_JOB_TIMEOUT}`, `deploy.replicas: ${YTD_WORKERS:-1}`), `scheduler` (`php artisan schedule:work`). `restart: unless-stopped`.
+- Volumes: `ytd-storage` (storage/app incl. downloads), `ytd-db` (database/ sqlite file), `ytd-ytdlp` (/opt/ytdlp).
+- Entrypoint (web only does migrations): `migrate --force`, `config:cache route:cache view:cache`, seed yt-dlp volume.
+- Port bound to `127.0.0.1:${YTD_PORT:-8080}` only (host nginx proxies). Env via `.env` file (`env_file`).
+- Healthcheck on web: `GET /up`.
+
+## §NginxHost
+Documented in README (not in repo config): `proxy_pass http://127.0.0.1:8080`, forward `Host`, `X-Forwarded-For/Proto`; for `location ~ ^/downloads/.+/events$`: `proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; proxy_set_header Connection "";`. `proxy_read_timeout` high and `proxy_max_temp_file_size 0` for `/file`. TLS handled by host.
+
+## §Testing
+- `YtDlp` bound in container via interface `YtDlpContract`; tests use `FakeYtDlp` (canned probe JSON fixtures in `tests/Fixtures/`, scripted progress lines, creates a dummy file).
+- `Queue::fake()` for start endpoint; run job synchronously in job tests with temp downloads dir (`Storage::fake` or config override).
+- SQLite in-memory for tests (phpunit.xml default).
