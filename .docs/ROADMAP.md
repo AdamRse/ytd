@@ -1,6 +1,6 @@
 # YTD — roadmap
 
-One step per conversation (see AGENTS.md §Workflow). Each step: **Read** = SPEC sections + files to read first. Check the box when done (Pest + Vitest green). Tests listed per step are the minimum (AGENTS.md §Tests).
+One phase per conversation, steps in order, user validation between steps (see AGENTS.md §Workflow). Each step: **Read** = SPEC sections + files to read first. Check the box when done (Pest + Vitest green). Tests listed per step are the minimum (AGENTS.md §Tests).
 Already done (setup): Laravel 13 + Sail (`.docker/dev/`, yt-dlp + deno + queue/scheduler supervisor programs), `.env`/`.env.example` with `YTD_*` keys, SQLite, Pest 5 (`tests/Pest.php`), Vitest + jsdom (`vitest.config.js`, `tests/js/`). Example tests are placeholders: delete them once real tests exist.
 
 ## Phase 1 — Foundation

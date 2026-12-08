@@ -2,25 +2,20 @@
 
 Web UI for yt-dlp. Laravel 13, Blade, Tailwind v4, vanilla JS, SQLite, database queue, SSE. Dev via Laravel Sail; prod via FrankenPHP image behind host nginx. Target host: old, low-power server → keep everything light.
 
-**These rules apply to every request, even if the user does not mention them. Never start coding a roadmap step on your own initiative.**
+**These rules apply to every request, even if the user does not mention them. Never start a roadmap phase or step on your own initiative.**
 
 ## Workflow (mandatory)
-- **One conversation = one roadmap step.** You have no memory of previous conversations; the repo is the only source of truth.
-- Start of conversation, read in this order, nothing more unless needed:
-  1. `.docs/ROADMAP.md` → take the first unchecked step (or the one the user names).
-  2. Only the `.docs/SPEC.md` sections listed in that step (`§Name`).
-  3. Only the files listed in that step + files you are about to modify.
-- Do not explore the codebase broadly; use targeted search (grep) instead of reading whole directories.
-- **Before any code** (no file edits until all 3 are done):
-  1. Plan: list the files to create/modify, the classes/methods, tests, and open points.
-  2. Ask the user via a form (AskUserQuestion tool): every open point as a question with suggested options, recommended one first. Show the plan summary in the questions where useful.
-  3. Once everything is decided: create a new git branch from up-to-date `main`: `step/<n.n>-<short-slug>` (e.g. `step/1.2-auth`). Never code on `main`.
-- End of step:
-  1. `sail artisan test` and `sail npm run test:js` green, `sail bin pint --dirty` run.
-  2. Check the step box in `.docs/ROADMAP.md`. If implementation deviates from SPEC, update `.docs/SPEC.md` (concise) — the next agent relies on it.
-  3. Give the user a 3-5 line summary + how to manually check it.
-  4. Do not commit unless the user asks.
-- If a step is too big, propose splitting it in the form. Do not start the next step.
+- **One conversation = one roadmap phase** (all its steps, in order). You have no memory of previous conversations; the repo is the only source of truth.
+- Start of conversation: read `.docs/ROADMAP.md` → take the first phase with unchecked steps (or the one the user names). Create a git branch from up-to-date `main`: `phase/<n>-<short-slug>` (e.g. `phase/2-ytdlp-core`). Never code on `main`.
+- **For each step of the phase, in order:**
+  1. Read only the `.docs/SPEC.md` sections listed in the step (`§Name`), the files listed, and files you are about to modify. No broad exploration; use targeted search (grep).
+  2. Plan (no file edits yet): files to create/modify, classes/methods, tests, open points.
+  3. Ask the user via a form (AskUserQuestion tool): every open point as a question with suggested options, recommended one first. Code only once everything is decided.
+  4. Implement + tests. Then `sail artisan test` and `sail npm run test:js` green, `sail bin pint --dirty` run.
+  5. Check the step box in `.docs/ROADMAP.md`. If implementation deviates from SPEC, update `.docs/SPEC.md` (concise) — later steps and agents rely on it.
+  6. Give the user a 3-5 line summary + how to manually check it, then **wait for the user's go** before the next step.
+- If a step is too big, propose splitting it in the form. Never go beyond the current phase.
+- Do not commit unless the user asks (commit messages in French, e.g. `Étape 2.1 : service YtDlp et probe`).
 
 ## Commands (never install anything on the host; everything runs in containers)
 - `./vendor/bin/sail up -d` / `sail down` (alias `sail` = `./vendor/bin/sail`)
