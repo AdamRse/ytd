@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\YtDlp\ProbeResult;
 use Illuminate\Support\Str;
 
 return [
@@ -36,7 +37,8 @@ return [
 
         'array' => [
             'driver' => 'array',
-            'serialize' => false,
+            // Sérialise comme le driver file : les tests voient les mêmes restrictions.
+            'serialize' => true,
         ],
 
         'database' => [
@@ -131,6 +133,9 @@ return [
     |
     */
 
-    'serializable_classes' => false,
+    // ProbeResult : probe mis en cache sous un token (SPEC §Probe).
+    'serializable_classes' => [
+        ProbeResult::class,
+    ],
 
 ];

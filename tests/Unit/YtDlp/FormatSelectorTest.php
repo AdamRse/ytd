@@ -16,6 +16,7 @@ function commonArgs(): array
         '--max-filesize', '2048M',
         '--progress-template', 'download:YTDP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s',
         '--print', 'after_move:YTDF %(filepath)s',
+        '--no-quiet',
     ];
 }
 
@@ -29,10 +30,10 @@ function selectorArgs(string $fixture, array $input): array
 it('builds youtube video args', function (array $input, array $expected) {
     expect(selectorArgs('youtube', $input))->toBe([...commonArgs(), ...$expected]);
 })->with([
-    'mp4 best' => [['mode' => 'video'], ['-f', 'bv*+ba/b', '--merge-output-format', 'mp4', '-S', 'vcodec:h264,acodec:m4a']],
-    'mp4 720' => [['mode' => 'video', 'height' => '720'], ['-f', 'bv*[height<=720]+ba/b[height<=720]', '--merge-output-format', 'mp4', '-S', 'vcodec:h264,acodec:m4a']],
-    'webm best' => [['mode' => 'video', 'container' => 'webm'], ['-f', 'bv*+ba/b', '--merge-output-format', 'webm', '-S', 'vcodec:vp9,acodec:opus']],
-    'webm 360' => [['mode' => 'video', 'container' => 'webm', 'height' => 360], ['-f', 'bv*[height<=360]+ba/b[height<=360]', '--merge-output-format', 'webm', '-S', 'vcodec:vp9,acodec:opus']],
+    'mp4 best' => [['mode' => 'video'], ['-f', 'bv*+ba/b', '--merge-output-format', 'mp4', '-S', 'res,vcodec:h264,acodec:m4a']],
+    'mp4 720' => [['mode' => 'video', 'height' => '720'], ['-f', 'bv*[height<=720]+ba/b[height<=720]', '--merge-output-format', 'mp4', '-S', 'res,vcodec:h264,acodec:m4a']],
+    'webm best' => [['mode' => 'video', 'container' => 'webm'], ['-f', 'bv*+ba/b', '--merge-output-format', 'webm', '-S', 'res,vcodec:vp9,acodec:opus']],
+    'webm 360' => [['mode' => 'video', 'container' => 'webm', 'height' => 360], ['-f', 'bv*[height<=360]+ba/b[height<=360]', '--merge-output-format', 'webm', '-S', 'res,vcodec:vp9,acodec:opus']],
     'mkv best' => [['mode' => 'video', 'container' => 'mkv'], ['-f', 'bv*+ba/b', '--merge-output-format', 'mkv']],
     'mkv 1080' => [['mode' => 'video', 'container' => 'mkv', 'height' => 1080], ['-f', 'bv*[height<=1080]+ba/b[height<=1080]', '--merge-output-format', 'mkv']],
 ]);

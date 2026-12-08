@@ -53,8 +53,8 @@ Canonical options (`DownloadOptions::canonical(probe, input)`) = key-sorted asso
 Probe cache: `App\Services\YtDlp\ProbeStore` (`put(probe): token`, `get(token): ?ProbeResult`, key `probe:{token}`, 15 min).
 
 ## §FormatMapping
-`FormatSelector::args(ProbeResult, canonicalOptions, outputBase): list<string>` (pure, unit-tested; `file_max` injected from config; returns args without binary, `--` and URL; templates in constants `PROGRESS_TEMPLATE`, `FILEPATH_TEMPLATE`). Common args: `--no-playlist --newline --no-colors --no-mtime -o {dir}/{ulid}.%(ext)s --max-filesize {file_max}M --progress-template "download:YTDP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s" --print after_move:YTDF %(filepath)s`.
-- video, H=height (omit filter if best): `-f "bv*[height<=H]+ba/b[height<=H]" --merge-output-format {container}`; for mp4 add `-S "vcodec:h264,acodec:m4a"`, for webm `-S "vcodec:vp9,acodec:opus"` (codecs the container accepts → plain remux, no re-encoding: old CPU); mkv accepts all, no `-S`.
+`FormatSelector::args(ProbeResult, canonicalOptions, outputBase): list<string>` (pure, unit-tested; `file_max` injected from config; returns args without binary, `--` and URL; templates in constants `PROGRESS_TEMPLATE`, `FILEPATH_TEMPLATE`). Common args: `--no-playlist --newline --no-colors --no-mtime -o {dir}/{ulid}.%(ext)s --max-filesize {file_max}M --progress-template "download:YTDP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s" --print after_move:YTDF %(filepath)s --no-quiet` (`--print` implies `--quiet`, which would hide progress and `[Merger]` lines).
+- video, H=height (omit filter if best): `-f "bv*[height<=H]+ba/b[height<=H]" --merge-output-format {container}`; for mp4 add `-S "res,vcodec:h264,acodec:m4a"`, for webm `-S "res,vcodec:vp9,acodec:opus"` (`res` first, else codec outranks height: h264 360p picked over 1080p) (codecs the container accepts → plain remux, no re-encoding: old CPU); mkv accepts all, no `-S`.
 - audio: `-f ba -x --audio-format {fmt} --audio-quality {q}K` (`best` → `0`; no `--audio-quality` for flac/wav). Quality `best` + m4a → `-f "ba[ext=m4a]/ba"`, + opus → `-f "ba[acodec=opus]/ba"` (native stream extracted without conversion).
 - non-YouTube: no `-f`.
 Never use `--recode-video` (CPU).
@@ -113,6 +113,7 @@ Implementation: `ProbeController` (invokable, `ProbeRequest`: `url` required ≤
 - Call `session()->save()` then stop using session before looping (don't hold session/locks).
 - Loop: every 1s re-read row (fresh query); if changed send `event: progress` `data: {status, progress, speed, eta, error}`; send `: ping` comment every 15s; on terminal status send final event (`done` includes `downloadUrl`) and close.
 - Hard cap 120s per connection then close; browser `EventSource` auto-reconnects (send `retry: 2000`). Stop when `connection_aborted()`.
+- Implementation: `DownloadEventsController` (invokable, `response()->stream()`: `eventStream()` can't send `retry:`/comments). Config `ytd.sse.{max_seconds=120, interval=1, ping_seconds=15}` (not env); waits via `Sleep` (faked in tests). First tick always sends `progress`; ping only after `ping_seconds` without message. Terminal event named after status (`done`/`failed`/`cancelled`), same payload; `done` adds `downloadUrl`, `fileName`, `size`. Row deleted → close.
 - Each open stream holds one PHP thread: FrankenPHP `num_threads` sized accordingly (§Docker). Dev: `PHP_CLI_SERVER_WORKERS=4`.
 
 ## §Frontend

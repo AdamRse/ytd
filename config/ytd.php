@@ -30,4 +30,14 @@ return [
 
     // Dossier des fichiers téléchargés (non configurable par env).
     'downloads_path' => storage_path('app/downloads'),
+
+    // Flux SSE de progression (non configurable par env ; réduit dans les tests).
+    'sse' => [
+        // Durée maximale d'une connexion (secondes) ; le navigateur se reconnecte ensuite.
+        'max_seconds' => 120,
+        // Intervalle entre deux lectures de la ligne (secondes).
+        'interval' => 1,
+        // Commentaire « ping » envoyé après ce délai sans message (secondes).
+        'ping_seconds' => 15,
+    ],
 ];
