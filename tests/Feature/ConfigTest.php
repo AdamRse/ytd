@@ -52,6 +52,7 @@ it('uses defaults when env is empty', function () {
         'ytdlp_bin' => '/usr/local/bin/yt-dlp',
         'ytdlp_auto_update' => true,
         'downloads_path' => storage_path('app/downloads'),
+        'sse' => ['max_seconds' => 120, 'interval' => 1, 'ping_seconds' => 15],
     ]);
 });
 

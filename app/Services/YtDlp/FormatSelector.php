@@ -16,9 +16,10 @@ final class FormatSelector
     public const string FILEPATH_TEMPLATE = 'after_move:YTDF %(filepath)s';
 
     // Préférences de codecs compatibles avec le conteneur, pour fusionner sans ré-encoder.
+    // « res » d'abord : sinon le codec prime sur la définition (ex. h264 360p choisi au lieu de 1080p).
     private const array CONTAINER_SORT = [
-        'mp4' => 'vcodec:h264,acodec:m4a',
-        'webm' => 'vcodec:vp9,acodec:opus',
+        'mp4' => 'res,vcodec:h264,acodec:m4a',
+        'webm' => 'res,vcodec:vp9,acodec:opus',
     ];
 
     // Flux audio natif préféré en qualité « best » : extraction sans conversion.
@@ -46,6 +47,8 @@ final class FormatSelector
             '--max-filesize', $this->fileMaxMb.'M',
             '--progress-template', self::PROGRESS_TEMPLATE,
             '--print', self::FILEPATH_TEMPLATE,
+            // --print implique --quiet, qui masquerait la progression et les lignes [Merger].
+            '--no-quiet',
         ];
 
         if (! $probe->isYoutube || $options === []) {

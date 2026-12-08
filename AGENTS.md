@@ -13,9 +13,12 @@ Web UI for yt-dlp. Laravel 13, Blade, Tailwind v4, vanilla JS, SQLite, database 
   3. Ask the user via a form (AskUserQuestion tool): every open point as a question with suggested options, recommended one first. Code only once everything is decided.
   4. Implement + tests. Then `sail artisan test` and `sail npm run test:js` green, `sail bin pint --dirty` run.
   5. Check the step box in `.docs/ROADMAP.md`. If implementation deviates from SPEC, update `.docs/SPEC.md` (concise) — later steps and agents rely on it. Every new/changed artisan command useful to the user (e.g. `ytd:*`) must be listed in `README.md` §Commandes artisan.
-  6. Give the user a 3-5 line summary + how to manually check it, then **wait for the user's go** before the next step.
+  6. **Verify it yourself, never ask the user to check manually**: beyond automated tests, exercise the feature in the running dev environment (`sail artisan …`, `curl` against `http://localhost` with a cookie jar for the session, real yt-dlp download through the queue, SSE with `curl -N`, `sail artisan tinker` for DB state). Fix what fails.
+  7. Give the user a 3-5 line summary + what you verified and the results, then **wait for the user's go** before the next step.
 - If a step is too big, propose splitting it in the form. Never go beyond the current phase.
-- Do not commit unless the user asks (commit messages in French, e.g. `Étape 2.1 : service YtDlp et probe`).
+- Git (messages in French):
+  - When the user validates a step → commit it on the phase branch (e.g. `Étape 2.1 : service YtDlp et probe`).
+  - End of phase (last step validated) → commit, then `git push -u origin <phase branch>`. Never push to `main`, never merge.
 
 ## Commands (never install anything on the host; everything runs in containers)
 - `./vendor/bin/sail up -d` / `sail down` (alias `sail` = `./vendor/bin/sail`)

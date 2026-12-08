@@ -17,7 +17,45 @@ return [
 
     'home' => [
         'title' => 'Accueil',
-        'placeholder' => 'Vous êtes connecté.',
+        'url_label' => 'Lien de la vidéo',
+        'url_placeholder' => 'https://… ou identifiant YouTube',
+        'analyze' => 'Analyser',
+        'probing' => 'Analyse du lien…',
+        'options_legend' => 'Options de téléchargement',
+        'mode' => 'Type',
+        'video' => 'Vidéo',
+        'audio' => 'Audio',
+        'height' => 'Qualité vidéo',
+        'container' => 'Format vidéo',
+        'audio_format' => 'Format audio',
+        'audio_quality' => 'Qualité audio',
+        'kbps' => ':value kb/s',
+        'default_format' => 'Pas d\'options pour ce site : le format par défaut sera utilisé.',
+        'start' => 'Télécharger',
+        'progress_label' => 'Progression du téléchargement',
+        'cancel' => 'Annuler',
+        'done' => 'Téléchargement terminé',
+        'download' => 'Télécharger le fichier',
+        'new' => 'Nouveau téléchargement',
+        'retry' => 'Réessayer',
+
+        // Textes utilisés par le JavaScript (attribut data-labels).
+        'js' => [
+            'best' => 'Meilleure',
+            'height' => ':heightp',
+            'eta' => 'reste :eta',
+            'network' => 'Impossible de contacter le serveur. Réessayez.',
+            'cancelled' => 'Téléchargement annulé.',
+            'failed' => 'Le téléchargement a échoué.',
+            'status' => [
+                'queued' => 'En attente…',
+                'running' => 'Téléchargement…',
+                'processing' => 'Finalisation…',
+                'done' => 'Terminé',
+                'failed' => 'Échec',
+                'cancelled' => 'Annulé',
+            ],
+        ],
     ],
 
     'probe' => [
