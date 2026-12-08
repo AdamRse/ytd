@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAccessGranted;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,7 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // L'application n'est joignable que via le nginx de l'hôte.
+        $middleware->trustProxies(at: '*');
+        $middleware->alias(['access' => EnsureAccessGranted::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -27,10 +27,10 @@ Dev: `compose.yaml` passes `YTD_WORKERS` to the container; supervisord `numprocs
 
 ## §Auth
 - Middleware `EnsureAccessGranted` (alias `access`) on all routes except `GET/POST /login`. Checks `session('ytd.granted') === true`, else redirect `/login` (JSON/SSE → 401).
-- `POST /login`: `Hash::check(input, config hash)`; on success `session()->regenerate()`, set flag, redirect intended. Throttle `5/min` per IP (`RateLimiter`). Generic error message.
+- `POST /login`: `Hash::check(input, config hash)`; on success `session()->regenerate()`, set flag, redirect intended. Throttle `5/min` per IP (`RateLimiter` in `LoginRequest`): only failed attempts count, cleared on success, error `auth.throttle` shown in the form. Generic error message. Granted session on `GET /login` → redirect `/`.
 - Duration: `SESSION_LIFETIME=43200` (30 days, idle-based: each request refreshes it). `expire_on_close=false`. Prod: `SESSION_SECURE_COOKIE=true`.
-- `POST /logout`: invalidate session.
-- Command `ytd:password {--show}`: prompts password (hidden, confirm), writes `YTD_PASSWORD_HASH='…'` into `.env` (replace or append; single quotes, hash contains `$`); `--show` only prints the hash (for prod env files).
+- `POST /logout`: invalidate session. Button on the home page only.
+- Command `ytd:password {--show}`: prompts password (hidden, min 8 chars, confirm), writes `YTD_PASSWORD_HASH='…'` into `.env` (replace or append; single quotes, hash contains `$`); `--show` only prints the hash (for prod env files).
 - `TrustProxies`: trust all (`*`) — app is reachable only through host nginx.
 
 ## §Input
