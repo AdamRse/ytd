@@ -36,6 +36,15 @@ return [
         'timeout' => 'L\'analyse a pris trop de temps. Réessayez plus tard.',
         'playlist' => 'Les playlists ne sont pas prises en charge.',
         'unknown' => 'Erreur inconnue lors de l\'analyse.',
+        'probe_expired' => 'L\'analyse a expiré, veuillez relancer l\'analyse du lien.',
+    ],
+
+    'options' => [
+        'mode' => 'type',
+        'height' => 'qualité vidéo',
+        'container' => 'format vidéo',
+        'audio_format' => 'format audio',
+        'audio_quality' => 'qualité audio',
     ],
 
     'password_command' => [

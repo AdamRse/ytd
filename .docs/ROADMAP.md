@@ -9,7 +9,7 @@ Already done (setup): Laravel 13 + Sail (`.docker/dev/`, yt-dlp + deno + queue/s
 
 ## Phase 2 — yt-dlp core
 - [x] **2.1 YtDlp service & probe** — Read: §Input, §Probe, §Testing. `YtDlpContract`, `YtDlp` (Process facade, argv), `ProbeResult` DTO, `UrlNormalizer`, error→French message mapper, `FakeYtDlp` + fixtures (YouTube JSON, Instagram-like JSON). Tests: URL normalizer dataset (URLs, bare IDs, invalid), probe argv via `Process::fake()`, JSON→DTO mapping, error mapping dataset.
-- [ ] **2.2 Format selection** — Read: §Options, §FormatMapping. `FormatSelector`, options canonicalization, `DownloadOptionsRequest` rules. Unit tests for every mode/combination + non-YouTube.
+- [x] **2.2 Format selection** — Read: §Options, §FormatMapping. `FormatSelector`, options canonicalization, `DownloadOptionsRequest` rules. Unit tests for every mode/combination + non-YouTube.
 
 ## Phase 3 — Downloads
 - [ ] **3.1 Model & cache** — Read: §DataModel, §Cache. Migration, `Download` model (ULID, casts), `DownloadStatus` enum, `CacheKey`, lookup service. Tests for the 3 cache cases + missing file.
