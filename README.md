@@ -29,11 +29,12 @@ sail npm run dev                    # Vite (HMR), laisser tourner
 Application : http://localhost (port modifiable via `APP_PORT` dans `.env`).
 Le worker de file d'attente et le scheduler tournent automatiquement dans le conteneur (supervisord).
 
-Commandes utiles : `sail artisan test`, `sail bin pint`, `sail shell`, `sail logs -f`, `sail down`.
+Tests : `sail artisan test` (Pest), `sail npm run test:js` (Vitest).
+Commandes utiles : `sail bin pint`, `sail shell`, `sail logs -f`, `sail down`.
 
 ## Configuration
 
-Variables `YTD_*` dans `.env` (détail : `docs/SPEC.md` §Config) :
+Variables `YTD_*` dans `.env` (détail : `.docs/SPEC.md` §Config) :
 
 | Variable | Défaut | Rôle |
 |---|---|---|
@@ -53,4 +54,4 @@ Couleurs de l'interface : variables `--color-*` dans `resources/css/app.css` (`@
 
 ## Documentation agent IA
 
-`AGENTS.md` (règles + workflow), `docs/SPEC.md` (spécifications techniques), `docs/ROADMAP.md` (étapes).
+`AGENTS.md` (règles + workflow), `.docs/SPEC.md` (spécifications techniques), `.docs/ROADMAP.md` (étapes).

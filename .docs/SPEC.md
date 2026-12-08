@@ -23,6 +23,7 @@ Light by design: no Redis/MySQL, no websockets, no JS framework.
 | downloads_path | — | storage_path('app/downloads') | not env |
 
 SQLite: set `journal_mode=wal`, `busy_timeout=5000` in `config/database.php` (concurrent web/worker writes). Session & cache drivers: `file` (keeps SQLite writes for jobs only).
+Dev: `compose.yaml` passes `YTD_WORKERS` to the container; supervisord `numprocs=%(ENV_YTD_WORKERS)s` (change → `sail up -d --force-recreate`).
 
 ## §Auth
 - Middleware `EnsureAccessGranted` (alias `access`) on all routes except `GET/POST /login`. Checks `session('ytd.granted') === true`, else redirect `/login` (JSON/SSE → 401).
@@ -78,7 +79,7 @@ Pre-check before queueing: if probe estimate for selected formats is known and >
 
 ## §Job
 `DownloadJob` on queue `downloads`, `$tries=1`, `$timeout=config job_timeout`, `failed()` sets status failed.
-Run: status running → `YtDlp::download(url, args, onLine)` using `Process` (no timeout beyond job's) → parse stdout lines:
+Run: status running → `YtDlp::download(url, args, onLine)` using `Process::start()` (Laravel facade, argv array, no timeout beyond job's) → parse stdout lines:
 - `YTDP d t te sp eta` → progress = d/(t ?: te)*100 (null if both unknown); write to DB **at most once per second** (throttle in memory).
 - `[Merger]`/`[ExtractAudio]` lines → status processing, progress null.
 - `YTDF path` → final file path.
@@ -107,7 +108,7 @@ CSRF on all POST (token in `<meta name="csrf-token">`, JS sends `X-CSRF-TOKEN`).
 - Each open stream holds one PHP thread: FrankenPHP `num_threads` sized accordingly (§Docker). Dev: `PHP_CLI_SERVER_WORKERS=4`.
 
 ## §Frontend
-Layout `resources/views/layouts/app.blade.php` (Vite `app.css`, `app.js`), mobile-first, single column, max-w-xl.
+Layout `resources/views/layouts/app.blade.php` (Vite `app.css`, `app.js`), mobile-first, single column, max-w-xl. Pages `@extends('layouts.app')`, fill `@section('content')`, set `@section('page', '<name>')` (→ `body[data-page]`), optional `$title`. CSRF token in `<meta name="csrf-token">`.
 Pages: `auth/login.blade.php`, `home.blade.php` (components in `resources/views/components/`).
 Home states (one page, JS toggles sections via `hidden`): input → probing (spinner) → preview (thumbnail, title, duration, options form; options hidden if `!isYoutube`, show "format par défaut") → progress (bar, %, speed, ETA, status label, Annuler) → done ("Télécharger" button + "Nouveau téléchargement") / error (message + retry).
 Audio/video toggle shows matching option fields. Height select filled from probe `heights`.
@@ -115,7 +116,7 @@ JS modules: `resources/js/app.js` (entry, init by `data-page`), `lib/http.js` (f
 Accessibility: labels, `aria-live` on status, progress `role=progressbar` with `aria-valuenow`.
 
 ## §Theme
-Tailwind v4: tokens in `resources/css/app.css` `@theme`: `--color-primary`, `--color-primary-hover`, `--color-primary-contrast`, `--color-surface`, `--color-surface-alt`, `--color-border`, `--color-text`, `--color-muted`, `--color-success`, `--color-danger`, `--color-warning`. Dark-ish neutral default theme. Changing these values must restyle the whole app.
+Tailwind v4: tokens in `resources/css/app.css` `@theme`: `--color-primary`, `--color-primary-hover`, `--color-primary-contrast`, `--color-surface`, `--color-surface-alt`, `--color-border`, `--color-text`, `--color-muted`, `--color-success`, `--color-danger`, `--color-warning`. Dark-ish neutral default theme, soft red primary, system font stack (no web fonts). Changing these values must restyle the whole app.
 
 ## §YtDlpUpdate
 Command `ytd:update-ytdlp` → `{bin} -U`; log version before/after. Scheduled daily 04:00 if `ytdlp_auto_update`, `withoutOverlapping()`. Prod: binary lives on shared volume `/opt/ytdlp` (mounted in web, worker, scheduler) so one update serves all; entrypoint copies the image's bundled binary there if missing. Also exposes current version in footer (cached 1h).
@@ -128,8 +129,8 @@ Command `ytd:cleanup`, scheduled every 15 min:
 - rows older than 30 days in terminal state without file → delete.
 
 ## §Docker
-Dev: Sail, `compose.yaml`, image from `docker/dev/` (Sail 8.6 runtime + yt-dlp + deno + supervisor programs queue/scheduler). Do not change Sail beyond `docker/dev/`.
-Prod (`docker/prod/`, `compose.prod.yaml`):
+Dev: Sail, `compose.yaml`, image from `.docker/dev/` (Sail 8.6 runtime + yt-dlp + deno + supervisor programs queue/scheduler). Do not change Sail beyond `.docker/dev/`.
+Prod (`.docker/prod/`, `compose.prod.yaml`):
 - `Dockerfile` multi-stage: `node` stage → `npm ci && npm run build`; `composer` stage → `composer install --no-dev -o`; final `dunglas/frankenphp` (PHP ≥ 8.4, match dev minor if image exists) + `install-php-extensions pdo_sqlite pcntl intl opcache zip` + ffmpeg + python3 + yt-dlp binary + deno. Non-root user.
 - One image, 3 services: `web` (frankenphp, `Caddyfile`: HTTP only on :8080, `num_threads` ~8, `php_server`), `worker` (`php artisan queue:work --queue=downloads --tries=1 --timeout=${YTD_JOB_TIMEOUT}`, `deploy.replicas: ${YTD_WORKERS:-1}`), `scheduler` (`php artisan schedule:work`). `restart: unless-stopped`.
 - Volumes: `ytd-storage` (storage/app incl. downloads), `ytd-db` (database/ sqlite file), `ytd-ytdlp` (/opt/ytdlp).
@@ -141,6 +142,9 @@ Prod (`docker/prod/`, `compose.prod.yaml`):
 Documented in README (not in repo config): `proxy_pass http://127.0.0.1:8080`, forward `Host`, `X-Forwarded-For/Proto`; for `location ~ ^/downloads/.+/events$`: `proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; proxy_set_header Connection "";`. `proxy_read_timeout` high and `proxy_max_temp_file_size 0` for `/file`. TLS handled by host.
 
 ## §Testing
-- `YtDlp` bound in container via interface `YtDlpContract`; tests use `FakeYtDlp` (canned probe JSON fixtures in `tests/Fixtures/`, scripted progress lines, creates a dummy file).
+Tools: Pest 5 (PHP), Vitest + jsdom (JS). Rules in AGENTS.md §Tests.
+- `YtDlp` bound in container via interface `YtDlpContract`; tests use `FakeYtDlp` (canned probe JSON fixtures in `tests/Fixtures/`, scripted progress lines, creates a dummy file). `YtDlp` itself tested with `Process::fake()` (assert argv).
 - `Queue::fake()` for start endpoint; run job synchronously in job tests with temp downloads dir (`Storage::fake` or config override).
-- SQLite in-memory for tests (phpunit.xml default).
+- SQLite in-memory (`phpunit.xml`), `RefreshDatabase` on Feature tests.
+- SSE: config key for loop cap/interval so tests run one iteration.
+- JS: `tests/js/` mirrors `resources/js/` (`lib/http.test.js`, `lib/progress.test.js`, `pages/home.test.js`).
