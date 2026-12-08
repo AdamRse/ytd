@@ -84,6 +84,7 @@ return [
         'too_large' => 'Le fichier est trop volumineux (maximum : :max Mo).',
         'download_failed' => 'Le téléchargement a échoué.',
         'download_timeout' => 'Le téléchargement a pris trop de temps.',
+        'interrupted' => 'Le téléchargement a été interrompu. Relancez-le.',
     ],
 
     'options' => [
@@ -101,5 +102,9 @@ return [
         'mismatch' => 'Les mots de passe ne correspondent pas.',
         'no_env' => 'Fichier .env introuvable : :path',
         'written' => 'YTD_PASSWORD_HASH mis à jour dans :path.',
+    ],
+
+    'cleanup_command' => [
+        'summary' => 'Nettoyage : :ephemeral éphémère(s) expiré(s), :stale job(s) interrompu(s), :orphans fichier(s) orphelin(s), :rows ligne(s) supprimée(s).',
     ],
 ];

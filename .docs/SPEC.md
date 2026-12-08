@@ -137,6 +137,7 @@ Command `ytd:cleanup`, scheduled every 15 min:
 - rows `queued|running|processing` not updated for > job_timeout + 5 min → failed ("interrompu"), delete partials;
 - files in downloads dir without a matching active/kept row → delete;
 - rows older than 30 days in terminal state without file → delete.
+Implementation: `App\Console\Commands\CleanupCommand` (logic in the command, prints a French summary), schedule in `routes/console.php` (`everyFifteenMinutes()->withoutOverlapping()`). Ephemeral rule: `done && ephemeral && (served_at || finished_at < now - ttl)` → file deleted, row failed `ytd.errors.expired`, `file_path` null. Stale: `updated_at` older than job_timeout + 300 s → failed `ytd.errors.interrupted`. Orphans: files listed **before** querying rows; kept = `{id}.*` of active rows + `file_path` of `done` rows (incl. unexpired ephemeral); dotfiles ignored. History: terminal, `file_path` null, `created_at` > 30 days (constant).
 
 ## §Docker
 Dev: Sail, `compose.yaml`, image from `.docker/dev/` (Sail 8.6 runtime + yt-dlp + deno + supervisor programs queue/scheduler). Do not change Sail beyond `.docker/dev/`.

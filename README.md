@@ -41,6 +41,7 @@ En dev, préfixer par `sail` (`sail artisan …`).
 |---|---|
 | `artisan ytd:password` | demande le mot de passe d'accès (masqué, 8 caractères min., confirmation) et écrit `YTD_PASSWORD_HASH` dans `.env` |
 | `artisan ytd:password --show` | affiche seulement le hash, sans toucher `.env` (pour un fichier d'env de prod) |
+| `artisan ytd:cleanup` | nettoyage (planifié toutes les 15 min) : éphémères expirés/servis, jobs bloqués → échec, fichiers orphelins, lignes terminées sans fichier de plus de 30 jours |
 | `artisan migrate` | crée / met à jour les tables SQLite |
 | `artisan test [--filter=X]` | lance les tests Pest |
 | `artisan queue:failed` | liste les jobs de téléchargement en échec |

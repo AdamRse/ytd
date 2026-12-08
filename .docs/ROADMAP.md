@@ -22,7 +22,7 @@ Already done (setup): Laravel 13 + Sail (`.docker/dev/`, yt-dlp + deno + queue/s
 - [x] **4.2 Home page** — Read: §Frontend, §Theme, §Options, §Routes. Blade views/components + JS modules (no inline JS). States, option toggles, EventSource progress, cancel, download button, resume via `sessionStorage`. Tests: Vitest for `lib/http.js` (CSRF header, 401 reload), `lib/progress.js` (fake EventSource: progress/terminal/close), `pages/home.js` (state transitions, option toggles on fixture HTML); Pest: page renders for granted session, `data-*` hooks present, no inline `<script>`/`on*=`. Agent verification: real YouTube + one non-YouTube URL through the HTTP endpoints with `curl` (probe → start → SSE → file), built assets served (`sail npm run build`).
 
 ## Phase 5 — Maintenance
-- [ ] **5.1 Cleanup** — Read: §Cleanup, §Storage. `ytd:cleanup` + schedule. Tests: one per cleanup rule + schedule registered.
+- [x] **5.1 Cleanup** — Read: §Cleanup, §Storage. `ytd:cleanup` + schedule. Tests: one per cleanup rule + schedule registered.
 - [ ] **5.2 yt-dlp auto-update** — Read: §YtDlpUpdate. Command, schedule, version in footer. Tests with `Process::fake()`, schedule registered.
 
 ## Phase 6 — Production
