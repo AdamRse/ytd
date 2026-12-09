@@ -7,18 +7,22 @@ Web UI for yt-dlp. Laravel 13, Blade, Tailwind v4, vanilla JS, SQLite, database 
 ## Workflow (mandatory)
 - **One conversation = one roadmap phase** (all its steps, in order). You have no memory of previous conversations; the repo is the only source of truth.
 - Start of conversation: read `.docs/ROADMAP.md` → take the first phase with unchecked steps (or the one the user names). Create a git branch from up-to-date `main`: `phase/<n>-<short-slug>` (e.g. `phase/2-ytdlp-core`). Never code on `main`.
-- **For each step of the phase, in order:**
-  1. Read only the `.docs/SPEC.md` sections listed in the step (`§Name`), the files listed, and files you are about to modify. No broad exploration; use targeted search (grep).
-  2. Plan (no file edits yet): files to create/modify, classes/methods, tests, open points.
-  3. Ask the user via a form (AskUserQuestion tool): every open point as a question with suggested options, recommended one first. Code only once everything is decided.
-  4. Implement + tests. Then `sail artisan test` and `sail npm run test:js` green, `sail bin pint --dirty` run.
-  5. Check the step box in `.docs/ROADMAP.md`. If implementation deviates from SPEC, update `.docs/SPEC.md` (concise) — later steps and agents rely on it. Every new/changed artisan command useful to the user (e.g. `ytd:*`) must be listed in `README.md` §Commandes artisan.
-  6. **Verify it yourself, never ask the user to check manually**: beyond automated tests, exercise the feature in the running dev environment (`sail artisan …`, `curl` against `http://localhost` with a cookie jar for the session, real yt-dlp download through the queue, SSE with `curl -N`, `sail artisan tinker` for DB state). Fix what fails.
-  7. Give the user a 3-5 line summary + what you verified and the results, then **wait for the user's go** before the next step.
-- If a step is too big, propose splitting it in the form. Never go beyond the current phase.
+- Goal: save tokens and user round-trips. Work autonomously through the phase; ask only when it matters.
+- **1. Phase planning (once, before any code):**
+  1. Read only the `.docs/SPEC.md` sections listed in the phase's steps (`§Name`), the files listed, and files you are about to modify. No broad exploration; use targeted search (grep).
+  2. Plan the **whole phase** (no file edits yet): per step, files to create/modify, classes/methods, tests; global open points. Estimate the phase size: if it fits in one go, do it all; if too big, propose in the form where to pause for a user check-in (or a split).
+  3. **One single form for the whole phase** (AskUserQuestion tool, mandatory): every open point of every step as a question with suggested options, recommended one first (`(Recommended)`). Group questions; no per-step or per-batch forms. Code only once everything is decided.
+- **2. Implementation, step by step, without waiting between steps:**
+  1. Implement + tests. Then `sail artisan test` and `sail npm run test:js` green, `sail bin pint --dirty` run.
+  2. Check the step box in `.docs/ROADMAP.md`. If implementation deviates from SPEC, update `.docs/SPEC.md` (concise) — later steps and agents rely on it. Every new/changed artisan command useful to the user (e.g. `ytd:*`) must be listed in `README.md` §Commandes artisan.
+  3. **Verify it yourself, never ask the user to check manually**: beyond automated tests, exercise the feature in the running dev environment (`sail artisan …`, `curl` against `http://localhost` with a cookie jar for the session, real yt-dlp download through the queue, SSE with `curl -N`, `sail artisan tinker` for DB state). Fix what fails.
+  4. **Commit right away** on the phase branch (one commit per feature/step, even when chaining several without user feedback), then continue with the next step.
+- **Mid-phase form**: only on a critical doubt, a conflict between instructions (AGENTS.md / SPEC / ROADMAP / user answers), or an unforeseen decision that changes the plan. Otherwise decide sensibly and mention it in the report.
+- **Reporting**: no report/wait after short steps. Give a 3-5 line summary (what was done, what you verified + results, decisions taken alone) and **wait for the user's go** only after a long feature (or at a check-in point agreed in the form), and at the end of the phase.
+- Never go beyond the current phase.
 - Git (messages in French):
-  - When the user validates a step → commit it on the phase branch (e.g. `Étape 2.1 : service YtDlp et probe`).
-  - End of phase (last step validated) → commit, then `git push -u origin <phase branch>`. Never push to `main`, never merge.
+  - Commit after each feature/step on the phase branch (e.g. `Étape 2.1 : service YtDlp et probe`). The user can review commits afterwards.
+  - End of phase (all steps done, verified and committed) → `git push -u origin <phase branch>`, then final report. Never push to `main`, never merge.
 
 ## Commands (never install anything on the host; everything runs in containers)
 - `./vendor/bin/sail up -d` / `sail down` (alias `sail` = `./vendor/bin/sail`)
