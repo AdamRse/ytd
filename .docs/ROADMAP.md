@@ -27,7 +27,7 @@ Already done (setup): Laravel 13 + Sail (`.docker/dev/`, yt-dlp + deno + queue/s
 
 ## Phase 6 — Production
 - [x] **6.1 Prod image** — Read: §Docker, §SSE (threads). `.docker/prod/{Dockerfile,Caddyfile,entrypoint.sh}`, `compose.prod.yaml`, `.dockerignore`, `.env.production.example`. Verify locally: build, up, login, one download, SSE through `curl -N`. Tests: `.docker/prod/smoke-test.sh` (build, up, `/up` 200, login 200, yt-dlp/ffmpeg/deno present in worker, down) — run it.
-- [ ] **6.2 README** — Read: §Docker, §NginxHost, §Auth (password command), current `README.md`. Complete the "Production" section: install, `.env`, password, host nginx vhost (with SSE location), update procedure (git pull, rebuild, restart), backups (volumes), troubleshooting (YouTube blocks → yt-dlp update). French.
+- [x] **6.2 README** — Read: §Docker, §NginxHost, §Auth (password command), current `README.md`. Complete the "Production" section: install, `.env`, password, host nginx vhost (with SSE location), update procedure (git pull, rebuild, restart), backups (volumes), troubleshooting (YouTube blocks → yt-dlp update). French.
 
 ## Phase 7 — Polish
 - [ ] **7.1 Review** — Read: AGENTS.md conventions, `git diff` of whole project vs setup commit. Check: no hardcoded UI strings, no raw colors, no inline JS, `env()` only in config, mobile layout, error paths, a11y. Fix findings.

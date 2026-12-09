@@ -58,7 +58,7 @@ RUN groupadd -g ${GID} ytd \
     && useradd -m -u ${UID} -g ytd -s /usr/sbin/nologin ytd \
     && setcap -r /usr/local/bin/frankenphp \
     && mkdir -p /opt/ytdlp /app/database/sqlite /app/storage/app/downloads \
-    && chown -R ytd:ytd /app/storage /app/bootstrap/cache /app/database/sqlite /opt/ytdlp /data/caddy /config/caddy
+    && chown -R ytd:ytd /app/storage /app/bootstrap/cache /app/database/sqlite /opt/ytdlp /data /config
 
 USER ytd
 
