@@ -1,6 +1,6 @@
 # Image de production YTD (voir .docs/SPEC.md §Docker).
 # Une seule image pour les services web (FrankenPHP), worker et scheduler.
-# Build depuis la racine du dépôt : docker compose -f compose.prod.yaml build
+# Build depuis la racine du dépôt : docker compose build
 
 ARG PHP_IMAGE=dunglas/frankenphp:1-php8.6-trixie
 
@@ -67,7 +67,7 @@ ENV YTD_YTDLP_BIN=/opt/ytdlp/yt-dlp \
 
 EXPOSE 8080
 
-# Le healthcheck de l'image de base vise l'API admin de Caddy (désactivée) : celui du service web est dans compose.prod.yaml.
+# Le healthcheck de l'image de base vise l'API admin de Caddy (désactivée) : celui du service web est dans compose.yaml.
 HEALTHCHECK NONE
 
 ENTRYPOINT ["ytd-entrypoint"]

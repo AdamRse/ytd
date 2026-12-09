@@ -23,7 +23,7 @@ Light by design: no Redis/MySQL, no websockets, no JS framework.
 | downloads_path | — | storage_path('app/downloads') | not env |
 
 SQLite: set `journal_mode=wal`, `busy_timeout=5000` in `config/database.php` (concurrent web/worker writes). Session & cache drivers: `file` (keeps SQLite writes for jobs only).
-Dev: `compose.yaml` passes `YTD_WORKERS` to the container; supervisord `numprocs=%(ENV_YTD_WORKERS)s` (change → `sail up -d --force-recreate`).
+Dev: `compose.dev.yaml` passes `YTD_WORKERS` to the container; supervisord `numprocs=%(ENV_YTD_WORKERS)s` (change → `sail up -d --force-recreate`).
 
 ## §Auth
 - Middleware `EnsureAccessGranted` (alias `access`) on all routes except `GET/POST /login`. Checks `session('ytd.granted') === true`, else redirect `/login` (JSON/SSE → 401).
@@ -142,18 +142,18 @@ Command `ytd:cleanup`, scheduled every 15 min:
 Implementation: `App\Console\Commands\CleanupCommand` (logic in the command, prints a French summary), schedule in `routes/console.php` (`everyFifteenMinutes()->withoutOverlapping()`). Ephemeral rule: `done && ephemeral && (served_at || finished_at < now - ttl)` → file deleted, row failed `ytd.errors.expired`, `file_path` null. Stale: `updated_at` older than job_timeout + 300 s → failed `ytd.errors.interrupted`. Orphans: files listed **before** querying rows; kept = `{id}.*` of active rows + `file_path` of `done` rows (incl. unexpired ephemeral); dotfiles ignored. History: terminal, `file_path` null, `created_at` > 30 days (constant).
 
 ## §Docker
-Dev: Sail, `compose.yaml`, image from `.docker/dev/` (Sail 8.6 runtime + yt-dlp + deno + supervisor programs queue/scheduler). Do not change Sail beyond `.docker/dev/`.
-Prod (`.docker/prod/`, `compose.prod.yaml`):
+Dev: Sail, `compose.dev.yaml` (project `ytd-dev`, selected by `SAIL_FILES=compose.dev.yaml` in `.env`), image from `.docker/dev/` (Sail 8.6 runtime + yt-dlp + deno + supervisor programs queue/scheduler). Do not change Sail beyond `.docker/dev/`.
+Prod (`.docker/prod/`, root `compose.yaml` → plain `docker compose …`):
 - `Dockerfile` multi-stage: `node` stage → `npm ci && npm run build`; `composer` stage → `composer install --no-dev -o`; final `dunglas/frankenphp` (PHP ≥ 8.4, match dev minor if image exists) + `install-php-extensions pdo_sqlite pcntl intl opcache zip` + ffmpeg + python3 + yt-dlp binary + deno. Non-root user.
 - One image, 3 services: `web` (frankenphp, `Caddyfile`: HTTP only on :8080, `num_threads` ~8, `php_server`), `worker` (`php artisan queue:work --queue=downloads --tries=1 --timeout=${YTD_JOB_TIMEOUT}`, `deploy.replicas: ${YTD_WORKERS:-1}`), `scheduler` (`php artisan schedule:work`). `restart: unless-stopped`.
 - Volumes: `ytd-storage` (whole `storage/`: downloads + sessions + file cache/locks shared by all containers), `ytd-db` (`/app/database/sqlite`, `DB_DATABASE=/app/database/sqlite/database.sqlite`; not `database/`, which would hide new migrations), `ytd-ytdlp` (/opt/ytdlp).
 - Entrypoint (all services): create storage dirs, seed yt-dlp volume (atomic copy from `/usr/local/share/ytdlp`), `artisan optimize`; web only (`$1 = frankenphp`): create SQLite file + `migrate --force`. Worker/scheduler `depends_on` web healthy.
-- Port bound to `127.0.0.1:${YTD_PORT:-8080}` only (host nginx proxies). Env via `.env` file (`env_file`, path overridable by `YTD_ENV_FILE` for the smoke test); template `.env.production.example` (`LOG_CHANNEL=stderr`, `SESSION_SECURE_COOKIE=true`).
+- Port bound to `127.0.0.1:${YTD_PORT:-8850}` (container listens on 8080) only (host nginx proxies). Env via `.env` file (`env_file`, path overridable by `YTD_ENV_FILE` for the smoke test); template `.env.production.example` (`LOG_CHANNEL=stderr`, `SESSION_SECURE_COOKIE=true`).
 - Healthcheck on web: `GET /up` (base image HEALTHCHECK disabled).
 Implementation: base `dunglas/frankenphp:1-php8.6-trixie` (+ mbstring), ffmpeg/python3 from apt, deno copied from `denoland/deno:bin`, user `ytd` (uid 1000), `num_threads 8`, `admin off`, no `encode` (host nginx compresses). Worker `--queue=downloads,default`. `.docker/prod/smoke-test.sh`: isolated compose project `ytd-smoke` on port 18080, temp env (random key, known password), checks `/up`, login → `/`, yt-dlp/ffmpeg/deno in worker, all services running, then `down -v`.
 
 ## §NginxHost
-Documented in README (not in repo config): `proxy_pass http://127.0.0.1:8080`, forward `Host`, `X-Forwarded-For/Proto`; for `location ~ ^/downloads/.+/events$`: `proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; proxy_set_header Connection "";`. `proxy_read_timeout` high and `proxy_max_temp_file_size 0` for `/file`. TLS handled by host.
+Documented in README (not in repo config): `proxy_pass http://127.0.0.1:8850` (= `YTD_PORT`), forward `Host`, `X-Forwarded-For/Proto`; for `location ~ ^/downloads/.+/events$`: `proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; proxy_set_header Connection "";`. `proxy_read_timeout` high and `proxy_max_temp_file_size 0` for `/file`. TLS handled by host.
 
 ## §Testing
 Tools: Pest 5 (PHP), Vitest + jsdom (JS). Rules in AGENTS.md §Tests.

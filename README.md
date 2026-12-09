@@ -27,6 +27,7 @@ sail npm run dev                    # Vite (HMR), laisser tourner
 ```
 
 Application : http://localhost (port modifiable via `APP_PORT` dans `.env`).
+Le `compose.yaml` de la racine est celui de la **production** : Sail utilise `compose.dev.yaml` grâce à `SAIL_FILES=compose.dev.yaml` (déjà présent dans `.env.example`). En dev, passer toujours par `sail`, jamais par `docker compose` directement.
 Le worker de file d'attente et le scheduler tournent automatiquement dans le conteneur (supervisord).
 
 Tests : `sail artisan test` (Pest), `sail npm run test:js` (Vitest).
@@ -70,7 +71,9 @@ Couleurs de l'interface : variables `--color-*` dans `resources/css/app.css` (`@
 
 ## Production
 
-Image Docker unique (FrankenPHP + PHP 8.6, ffmpeg, yt-dlp, deno), trois services : `web` (HTTP sur `127.0.0.1:8080`), `worker` (téléchargements), `scheduler` (nettoyage, mise à jour de yt-dlp). Le TLS et l'exposition publique sont assurés par le nginx de l'hôte. Détails techniques : `.docs/SPEC.md` §Docker.
+Image Docker unique (FrankenPHP + PHP 8.6, ffmpeg, yt-dlp, deno), trois services : `web` (HTTP sur `127.0.0.1:8850`), `worker` (téléchargements), `scheduler` (nettoyage, mise à jour de yt-dlp). Le TLS et l'exposition publique sont assurés par le nginx de l'hôte. Détails techniques : `.docs/SPEC.md` §Docker.
+
+Le `compose.yaml` de la racine est celui de la production : toutes les commandes se lancent avec `docker compose …` depuis le dossier du dépôt, sans option `-f`.
 
 Prérequis : Docker + Docker Compose ≥ 2.24, un nginx sur l'hôte avec un certificat (ex. certbot).
 
@@ -78,26 +81,46 @@ Prérequis : Docker + Docker Compose ≥ 2.24, un nginx sur l'hôte avec un cert
 
 ```bash
 git clone <repo> ytd && cd ytd
-alias ytd='docker compose -f compose.prod.yaml'   # à mettre dans ~/.bashrc
-
 cp .env.production.example .env
-ytd build
+docker compose build
 
-# Clé de l'application → coller la valeur dans APP_KEY= du .env
-ytd run --rm --no-deps web php artisan key:generate --show
+# Adresse publique (celle servie par le nginx de l'hôte)
+sed -i 's|^APP_URL=.*|APP_URL=https://ytd.mondomaine.fr|' .env
 
-# Mot de passe d'accès → coller le hash dans YTD_PASSWORD_HASH='…' (garder les guillemets simples)
-ytd run --rm --no-deps web php artisan ytd:password --show
+# Clé de l'application : 32 octets aléatoires en base64 (outils de base de Linux, pas de conteneur)
+sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(head -c 32 /dev/urandom | base64)|" .env
 
-nano .env          # APP_URL=https://ytd.mondomaine.fr, YTD_* (tailles, workers…)
-ytd up -d          # migrations appliquées au démarrage du service web
-ytd ps             # web doit être « healthy »
+# Mot de passe d'accès : saisie masquée (2 fois), le hash est écrit dans .env
+hash=$(docker compose run --rm --no-deps web php artisan ytd:password --show | tail -n1 | tr -d '\r')
+[[ $hash == '$2y$'* ]] && sed -i "s|^YTD_PASSWORD_HASH=.*|YTD_PASSWORD_HASH='$hash'|" .env || echo "Échec : $hash"
+
+# Facultatif : port local (défaut 8850), tailles, workers… (voir le tableau ci-dessous)
+# sed -i 's|^YTD_PORT=.*|YTD_PORT=8850|' .env
+
+docker compose up -d         # migrations appliquées au démarrage du service web
+docker compose ps            # web doit être « healthy »
+curl -I http://127.0.0.1:8850/up   # 200 attendu (adapter si YTD_PORT a changé)
 ```
 
-Vérification de l'image (facultatif, projet isolé sur le port 18080, tout est supprimé à la fin) : `.docker/prod/smoke-test.sh`.
+Pourquoi un conteneur pour le mot de passe : Laravel n'accepte que les hash bcrypt au format `$2y$`. Linux n'a pas d'outil intégré qui le produise (`openssl passwd` ne fait pas de bcrypt, `mkpasswd` donne du `$2b$` refusé, `htpasswd -nbB` convient mais demande le paquet `apache2-utils`). L'image, déjà construite, fait le travail avec le même PHP que l'application. Pour changer le mot de passe plus tard : relancer les deux lignes `hash=…`, puis `docker compose up -d`.
 
-Variables propres à la prod dans `.env` : `YTD_PORT` (port local, défaut 8080), `SESSION_SECURE_COOKIE=true` (HTTPS obligatoire), `LOG_CHANNEL=stderr`. Ne pas modifier `DB_DATABASE` ni `YTD_YTDLP_BIN` (chemins des volumes).
-Après toute modification du `.env` : `ytd up -d` (les conteneurs concernés sont recréés, caches Laravel régénérés au démarrage). Changer `YTD_WORKERS` fonctionne de la même façon.
+### Modifier le `.env`
+
+Les lignes à modifier sont marquées `[À REMPLIR]` / `[À ADAPTER]` dans `.env.production.example`.
+
+| Variable | Obligatoire | Valeur |
+|---|---|---|
+| `APP_KEY` | oui | `base64:` + 32 octets aléatoires encodés (commande `sed` ci-dessus) |
+| `YTD_PASSWORD_HASH` | oui | hash bcrypt `$2y$…` (commande ci-dessus), **entre guillemets simples** (le hash contient des `$`) |
+| `APP_URL` | oui | adresse publique exacte servie par nginx, ex. `https://ytd.mondomaine.fr` (https, sans `/` final) |
+| `YTD_PORT` | non | port local écouté sur `127.0.0.1` (défaut **8850**) ; doit correspondre au `proxy_pass` de nginx |
+| `YTD_STORAGE_MAX_MB`, `YTD_FILE_MAX_MB`, `YTD_EPHEMERAL_TTL_MINUTES`, `YTD_WORKERS`, `YTD_JOB_TIMEOUT`, `YTD_YTDLP_AUTO_UPDATE` | non | voir §Configuration ; si `YTD_JOB_TIMEOUT` augmente, garder `DB_QUEUE_RETRY_AFTER` supérieur |
+
+À laisser tels quels : `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true` (HTTPS obligatoire), `LOG_CHANNEL=stderr`, `DB_DATABASE` et `YTD_YTDLP_BIN` (chemins dans les volumes).
+
+Après toute modification du `.env` : `docker compose up -d` (les conteneurs concernés sont recréés, caches Laravel régénérés au démarrage). Changer `YTD_WORKERS` fonctionne de la même façon.
+
+Vérification de l'image (facultatif, projet isolé sur le port 18080, tout est supprimé à la fin) : `.docker/prod/smoke-test.sh`.
 
 ### nginx de l'hôte
 
@@ -109,7 +132,7 @@ server {
     # ssl_certificate / ssl_certificate_key : gérés par certbot
 
     location / {
-        proxy_pass http://127.0.0.1:8080;
+        proxy_pass http://127.0.0.1:8850;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -118,7 +141,7 @@ server {
 
     # Progression en direct (SSE) : pas de tampon, connexion longue.
     location ~ ^/downloads/.+/events$ {
-        proxy_pass http://127.0.0.1:8080;
+        proxy_pass http://127.0.0.1:8850;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -131,7 +154,7 @@ server {
 
     # Fichiers téléchargés : envoi direct au navigateur, sans fichier temporaire nginx.
     location ~ ^/downloads/.+/file$ {
-        proxy_pass http://127.0.0.1:8080;
+        proxy_pass http://127.0.0.1:8850;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -147,14 +170,14 @@ server {
 }
 ```
 
-Adapter le port si `YTD_PORT` a été changé, puis `sudo nginx -t && sudo systemctl reload nginx`.
+`8850` = `YTD_PORT` du `.env` (adapter s'il a été changé), puis `sudo nginx -t && sudo systemctl reload nginx`.
 
 ### Mise à jour
 
 ```bash
 cd ytd
 git pull
-ytd up -d --build    # reconstruit l'image et recrée les conteneurs (migrations automatiques)
+docker compose up -d --build    # reconstruit l'image et recrée les conteneurs (migrations automatiques)
 docker image prune -f
 ```
 
@@ -174,28 +197,28 @@ Plus le fichier `.env` (clé, hash du mot de passe).
 
 ```bash
 # Sauvegarde (arrêt bref pour une copie cohérente de SQLite)
-ytd stop
+docker compose stop
 docker run --rm -v ytd_ytd-db:/data:ro -v "$PWD":/backup debian:trixie-slim \
     tar czf /backup/ytd-db-$(date +%F).tar.gz -C /data .
-ytd start
+docker compose start
 
 # Restauration
-ytd down
+docker compose down
 docker volume rm ytd_ytd-db
 docker run --rm -v ytd_ytd-db:/data -v "$PWD":/backup debian:trixie-slim \
     tar xzpf /backup/ytd-db-AAAA-MM-JJ.tar.gz -C /data
-ytd up -d
+docker compose up -d
 ```
 
 ### Dépannage
 
-- **YouTube refuse les téléchargements** (« Sign in to confirm », formats manquants, erreurs 403) : yt-dlp est souvent simplement trop ancien. Mise à jour immédiate : `ytd exec scheduler php artisan ytd:update-ytdlp` (le binaire est partagé par tous les services). La version courante s'affiche en pied de page.
-- **Logs** : `ytd logs -f` (ou `ytd logs -f worker`). Jobs en échec : `ytd exec web php artisan queue:failed`.
+- **YouTube refuse les téléchargements** (« Sign in to confirm », formats manquants, erreurs 403) : yt-dlp est souvent simplement trop ancien. Mise à jour immédiate : `docker compose exec scheduler php artisan ytd:update-ytdlp` (le binaire est partagé par tous les services). La version courante s'affiche en pied de page.
+- **Logs** : `docker compose logs -f` (ou `docker compose logs -f worker`). Jobs en échec : `docker compose exec web php artisan queue:failed`.
 - **Progression figée puis affichée d'un coup** : le tampon nginx est actif sur le flux SSE ; vérifier le bloc `location ~ ^/downloads/.+/events$`.
 - **Déconnexion immédiate / erreur 419 après connexion** : site servi en HTTP alors que `SESSION_SECURE_COOKIE=true`, ou `X-Forwarded-Proto` non transmis par nginx. Vérifier aussi `APP_URL`.
-- **Connexion toujours refusée** : `YTD_PASSWORD_HASH` vide ou sans guillemets simples dans `.env` (le hash contient des `$`), puis `ytd up -d`.
-- **web « unhealthy »** : `ytd logs web` (clé `APP_KEY` manquante, migration en échec…).
-- Commandes artisan en prod : `ytd exec web php artisan <commande>` (voir §Commandes artisan).
+- **Connexion toujours refusée** : `YTD_PASSWORD_HASH` vide ou sans guillemets simples dans `.env` (le hash contient des `$`), puis `docker compose up -d`.
+- **web « unhealthy »** : `docker compose logs web` (clé `APP_KEY` manquante, migration en échec…).
+- Commandes artisan en prod : `docker compose exec web php artisan <commande>` (voir §Commandes artisan).
 
 ## Documentation agent IA
 

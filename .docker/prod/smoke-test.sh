@@ -15,7 +15,7 @@ ENV_FILE="${WORKDIR}/env"
 JAR="${WORKDIR}/cookies"
 
 compose() {
-    YTD_ENV_FILE="$ENV_FILE" docker compose -p "$PROJECT" -f compose.prod.yaml --env-file "$ENV_FILE" "$@"
+    YTD_ENV_FILE="$ENV_FILE" docker compose -p "$PROJECT" -f compose.yaml --env-file "$ENV_FILE" "$@"
 }
 
 cleanup() {
