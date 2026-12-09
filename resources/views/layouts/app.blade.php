@@ -17,6 +17,12 @@
         <main class="flex-1">
             @yield('content')
         </main>
+
+        @if ($ytdlpVersion)
+            <footer class="mt-8 text-center text-xs text-muted" data-ytdlp-version="{{ $ytdlpVersion }}">
+                {{ __('ytd.footer.ytdlp_version', ['version' => $ytdlpVersion]) }}
+            </footer>
+        @endif
     </div>
 </body>
 </html>

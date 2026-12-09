@@ -35,6 +35,15 @@ final class FakeYtDlp implements YtDlpContract
 
     private ?string $downloadError = null;
 
+    // Version renvoyée par version() ; selfUpdate() la remplace par $updatedVersion.
+    public ?string $installedVersion = '2026.01.01';
+
+    public ?string $updatedVersion = null;
+
+    public bool $updateFails = false;
+
+    public int $updateCalls = 0;
+
     private function __construct(
         private readonly ?string $fixture,
         private readonly ?string $error,
@@ -121,5 +130,27 @@ final class FakeYtDlp implements YtDlpContract
         file_put_contents($file, str_repeat('x', $this->fileSize));
 
         return true;
+    }
+
+    public function version(): ?string
+    {
+        return $this->installedVersion;
+    }
+
+    public function selfUpdate(): string
+    {
+        $this->updateCalls++;
+
+        if ($this->updateFails) {
+            throw new YtDlpException(__('ytd.update_command.failed'));
+        }
+
+        if ($this->updatedVersion === null) {
+            return 'yt-dlp is up to date (stable@'.$this->installedVersion.')';
+        }
+
+        $this->installedVersion = $this->updatedVersion;
+
+        return 'Updated yt-dlp to stable@'.$this->updatedVersion;
     }
 }

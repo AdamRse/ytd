@@ -21,6 +21,10 @@ final class YtDlp implements YtDlpContract
     // Le processus est tué avant le job, pour que le worker ne laisse pas yt-dlp orphelin.
     public const int TIMEOUT_MARGIN = 30;
 
+    public const int VERSION_TIMEOUT = 15;
+
+    public const int UPDATE_TIMEOUT = 120;
+
     public function __construct(
         #[Config('ytd.ytdlp_bin')] private readonly string $binary,
         #[Config('ytd.job_timeout')] private readonly int $jobTimeout,
@@ -123,6 +127,42 @@ final class YtDlp implements YtDlpContract
         }
 
         return true;
+    }
+
+    public function version(): ?string
+    {
+        try {
+            $result = Process::timeout(self::VERSION_TIMEOUT)->run([$this->binary, '--version']);
+        } catch (ProcessTimedOutException) {
+            return null;
+        }
+
+        $version = trim($result->output());
+
+        return $result->successful() && $version !== '' ? $version : null;
+    }
+
+    public function selfUpdate(): string
+    {
+        try {
+            $result = Process::timeout(self::UPDATE_TIMEOUT)->run([$this->binary, '-U']);
+        } catch (ProcessTimedOutException) {
+            Log::error('yt-dlp update timeout');
+
+            throw new YtDlpException(__('ytd.update_command.failed'));
+        }
+
+        if ($result->failed()) {
+            Log::error('yt-dlp update failed', [
+                'exit_code' => $result->exitCode(),
+                'output' => $result->output(),
+                'stderr' => $result->errorOutput(),
+            ]);
+
+            throw new YtDlpException(__('ytd.update_command.failed'));
+        }
+
+        return trim($result->output());
     }
 
     private function downloadTimeout(): int

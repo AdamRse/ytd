@@ -23,7 +23,7 @@ Already done (setup): Laravel 13 + Sail (`.docker/dev/`, yt-dlp + deno + queue/s
 
 ## Phase 5 — Maintenance
 - [x] **5.1 Cleanup** — Read: §Cleanup, §Storage. `ytd:cleanup` + schedule. Tests: one per cleanup rule + schedule registered.
-- [ ] **5.2 yt-dlp auto-update** — Read: §YtDlpUpdate. Command, schedule, version in footer. Tests with `Process::fake()`, schedule registered.
+- [x] **5.2 yt-dlp auto-update** — Read: §YtDlpUpdate. Command, schedule, version in footer. Tests with `Process::fake()`, schedule registered.
 
 ## Phase 6 — Production
 - [ ] **6.1 Prod image** — Read: §Docker, §SSE (threads). `.docker/prod/{Dockerfile,Caddyfile,entrypoint.sh}`, `compose.prod.yaml`, `.dockerignore`, `.env.production.example`. Verify locally: build, up, login, one download, SSE through `curl -N`. Tests: `.docker/prod/smoke-test.sh` (build, up, `/up` 200, login 200, yt-dlp/ffmpeg/deno present in worker, down) — run it.

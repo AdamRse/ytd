@@ -18,7 +18,7 @@ Light by design: no Redis/MySQL, no websockets, no JS framework.
 | ephemeral_ttl | YTD_EPHEMERAL_TTL_MINUTES | 60 | lifetime of non-kept files (§Storage) |
 | workers | YTD_WORKERS | 1 | number of worker processes/replicas (prod compose + dev supervisor `numprocs`) |
 | job_timeout | YTD_JOB_TIMEOUT | 3600 | seconds; `DB_QUEUE_RETRY_AFTER` must be > this |
-| ytdlp_bin | YTD_YTDLP_BIN | /usr/local/bin/yt-dlp | dev; prod `/opt/ytdlp/yt-dlp` (shared volume) |
+| ytdlp_bin | YTD_YTDLP_BIN | /usr/local/bin/yt-dlp | dev: symlink to `/opt/ytdlp/yt-dlp` (dir owned by sail, `-U` writes a temp file next to the binary); prod `/opt/ytdlp/yt-dlp` (shared volume) |
 | ytdlp_auto_update | YTD_YTDLP_AUTO_UPDATE | true | daily self-update (§YtDlpUpdate) |
 | downloads_path | — | storage_path('app/downloads') | not env |
 
@@ -130,6 +130,7 @@ Tailwind v4: tokens in `resources/css/app.css` `@theme`: `--color-primary`, `--c
 
 ## §YtDlpUpdate
 Command `ytd:update-ytdlp` → `{bin} -U`; log version before/after. Scheduled daily 04:00 if `ytdlp_auto_update`, `withoutOverlapping()`. Prod: binary lives on shared volume `/opt/ytdlp` (mounted in web, worker, scheduler) so one update serves all; entrypoint copies the image's bundled binary there if missing. Also exposes current version in footer (cached 1h).
+Implementation: `YtDlpContract::version(): ?string` (`--version`, null on failure) and `selfUpdate(): string` (`-U`, timeout 120 s; exit ≠ 0 — e.g. 100 when the dir is not writable — → logged + `YtDlpException` `ytd.update_command.failed`). `UpdateYtDlpCommand` logs `{before, after}`, prints updated/up-to-date, always forgets the cached version. `YtDlpVersion::current()` = `Cache::remember('ytd.ytdlp_version', 3600)`. Footer via view composer on `layouts.app`, only for a granted session (hidden on login). Schedule: `dailyAt('04:00')->timezone('Europe/Paris')->withoutOverlapping()->when(config ytdlp_auto_update)`.
 
 ## §Cleanup
 Command `ytd:cleanup`, scheduled every 15 min:
@@ -155,6 +156,7 @@ Documented in README (not in repo config): `proxy_pass http://127.0.0.1:8080`, f
 ## §Testing
 Tools: Pest 5 (PHP), Vitest + jsdom (JS). Rules in AGENTS.md §Tests.
 - `YtDlp` bound in container via interface `YtDlpContract`; tests use `Tests\Fakes\FakeYtDlp` (`withFixture('youtube'|'instagram')`, `failing(msg)`, `probedUrls`, `downloads` (url+args), `scriptDownload(lines, size, ext)` (lines may be Closures, `{file}` placeholder), `failDownload(msg)`; canned probe JSON fixtures in `tests/Fixtures/ytdlp/`, scripted progress lines, creates a dummy file). `YtDlp` itself tested with `Process::fake()` (assert argv).
+- Feature tests bind `FakeYtDlp::withFixture()` by default (`tests/Pest.php`); Feature + Unit call `Process::preventStrayProcesses()` (no real binary ever). Fake also has `installedVersion`, `updatedVersion`, `updateFails`, `updateCalls`.
 - `Queue::fake()` for start endpoint; run job synchronously in job tests with temp downloads dir (`Storage::fake` or config override).
 - `tests/Unit` also extends `TestCase` (app booted for `__()`/facades), without `RefreshDatabase`.
 - SQLite in-memory (`phpunit.xml`), `RefreshDatabase` on Feature tests.

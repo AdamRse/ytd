@@ -152,3 +152,41 @@ describe('download', function () {
             ->toThrow(YtDlpException::class, __('ytd.errors.download_failed'));
     });
 });
+
+it('reads the version with --version', function () {
+    Process::fake(['*' => Process::result("2026.12.06\n")]);
+
+    expect(app(YtDlpContract::class)->version())->toBe('2026.12.06');
+
+    Process::assertRan(fn (PendingProcess $p) => $p->command === ['/opt/test/yt-dlp', '--version']
+        && $p->timeout === YtDlp::VERSION_TIMEOUT);
+});
+
+it('returns a null version when the binary fails', function (FakeProcessResult $result) {
+    Process::fake(['*' => $result]);
+
+    expect(app(YtDlpContract::class)->version())->toBeNull();
+})->with([
+    'exit code' => fn () => Process::result(errorOutput: 'not found', exitCode: 127),
+    'empty output' => fn () => Process::result(''),
+]);
+
+it('self-updates with -U and returns the output', function () {
+    Process::fake(['*' => Process::result("Updated yt-dlp to stable@2026.12.07\n")]);
+
+    expect(app(YtDlpContract::class)->selfUpdate())->toBe('Updated yt-dlp to stable@2026.12.07');
+
+    Process::assertRan(fn (PendingProcess $p) => $p->command === ['/opt/test/yt-dlp', '-U']
+        && $p->timeout === YtDlp::UPDATE_TIMEOUT);
+});
+
+it('throws and logs when the self-update fails', function () {
+    Log::spy();
+    Process::fake(['*' => Process::result('', 'ERROR: Unable to write to /usr/local/bin/yt-dlp', 1)]);
+
+    expect(fn () => app(YtDlpContract::class)->selfUpdate())
+        ->toThrow(YtDlpException::class, __('ytd.update_command.failed'));
+
+    Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context) => $message === 'yt-dlp update failed'
+        && str_contains($context['stderr'], 'Unable to write'));
+});

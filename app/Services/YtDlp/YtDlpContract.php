@@ -26,4 +26,16 @@ interface YtDlpContract
      * @throws YtDlpException message en français destiné à l'utilisateur
      */
     public function download(string $url, array $args, callable $onLine, callable $shouldStop): bool;
+
+    /**
+     * Version installée (ex. « 2026.12.06 »), ou null si le binaire ne répond pas.
+     */
+    public function version(): ?string;
+
+    /**
+     * Met à jour le binaire (`-U`) et renvoie la sortie de yt-dlp.
+     *
+     * @throws YtDlpException si la mise à jour échoue
+     */
+    public function selfUpdate(): string;
 }

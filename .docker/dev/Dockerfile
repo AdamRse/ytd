@@ -86,15 +86,18 @@ fi
 RUN setcap "cap_net_bind_service=+ep" /usr/bin/php8.6
 
 # YTD: yt-dlp (standalone, self-updatable) + deno (JS runtime required by yt-dlp for YouTube)
-RUN curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
-    && chmod a+rx /usr/local/bin/yt-dlp \
+# Binary in its own directory (yt-dlp -U writes a temp file next to it), symlinked into PATH.
+RUN mkdir -p /opt/ytdlp \
+    && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /opt/ytdlp/yt-dlp \
+    && chmod a+rx /opt/ytdlp/yt-dlp \
+    && ln -s /opt/ytdlp/yt-dlp /usr/local/bin/yt-dlp \
     && curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s -- -y --no-modify-path
 
 RUN userdel -r ubuntu
 RUN groupadd --force -g $WWWGROUP sail
 RUN useradd -ms /bin/bash --no-user-group -g $WWWGROUP -u 1337 sail
 RUN git config --global --add safe.directory /var/www/html
-RUN chown sail /usr/local/bin/yt-dlp
+RUN chown -R sail /opt/ytdlp
 
 COPY start-container /usr/local/bin/start-container
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf

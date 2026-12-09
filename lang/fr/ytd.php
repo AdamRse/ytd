@@ -104,6 +104,16 @@ return [
         'written' => 'YTD_PASSWORD_HASH mis à jour dans :path.',
     ],
 
+    'update_command' => [
+        'updated' => 'yt-dlp mis à jour : :before → :after.',
+        'up_to_date' => 'yt-dlp est déjà à jour (:version).',
+        'failed' => 'La mise à jour de yt-dlp a échoué (voir les logs).',
+    ],
+
+    'footer' => [
+        'ytdlp_version' => 'yt-dlp :version',
+    ],
+
     'cleanup_command' => [
         'summary' => 'Nettoyage : :ephemeral éphémère(s) expiré(s), :stale job(s) interrompu(s), :orphans fichier(s) orphelin(s), :rows ligne(s) supprimée(s).',
     ],
