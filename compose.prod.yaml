@@ -1,0 +1,51 @@
+# Production (voir README §Production et .docs/SPEC.md §Docker).
+# docker compose -f compose.prod.yaml up -d --build
+name: ytd
+
+x-app: &app
+    build:
+        context: .
+        dockerfile: .docker/prod/Dockerfile
+    image: ytd/app:latest
+    restart: unless-stopped
+    env_file:
+        # YTD_ENV_FILE ne sert qu'au test de fumée (.docker/prod/smoke-test.sh).
+        - path: ${YTD_ENV_FILE:-.env}
+    volumes:
+        - ytd-storage:/app/storage
+        - ytd-db:/app/database/sqlite
+        - ytd-ytdlp:/opt/ytdlp
+
+services:
+    web:
+        <<: *app
+        ports:
+            - '127.0.0.1:${YTD_PORT:-8080}:8080'
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:8080/up']
+            interval: 30s
+            timeout: 5s
+            start_period: 30s
+            start_interval: 2s
+            retries: 3
+
+    worker:
+        <<: *app
+        command: ['php', 'artisan', 'queue:work', '--queue=downloads,default', '--tries=1', '--timeout=${YTD_JOB_TIMEOUT:-3600}']
+        deploy:
+            replicas: ${YTD_WORKERS:-1}
+        depends_on:
+            web:
+                condition: service_healthy
+
+    scheduler:
+        <<: *app
+        command: ['php', 'artisan', 'schedule:work']
+        depends_on:
+            web:
+                condition: service_healthy
+
+volumes:
+    ytd-storage:
+    ytd-db:
+    ytd-ytdlp:

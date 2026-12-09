@@ -18,7 +18,7 @@ Light by design: no Redis/MySQL, no websockets, no JS framework.
 | ephemeral_ttl | YTD_EPHEMERAL_TTL_MINUTES | 60 | lifetime of non-kept files (§Storage) |
 | workers | YTD_WORKERS | 1 | number of worker processes/replicas (prod compose + dev supervisor `numprocs`) |
 | job_timeout | YTD_JOB_TIMEOUT | 3600 | seconds; `DB_QUEUE_RETRY_AFTER` must be > this |
-| ytdlp_bin | YTD_YTDLP_BIN | /usr/local/bin/yt-dlp | dev: symlink to `/opt/ytdlp/yt-dlp` (dir owned by sail, `-U` writes a temp file next to the binary); prod `/opt/ytdlp/yt-dlp` (shared volume) |
+| ytdlp_bin | YTD_YTDLP_BIN | /usr/local/bin/yt-dlp | dev: symlink to `/opt/ytdlp/yt-dlp` (dir owned by sail, `-U` writes a temp file next to the binary); prod `/opt/ytdlp/yt-dlp` (shared volume, set in image env) |
 | ytdlp_auto_update | YTD_YTDLP_AUTO_UPDATE | true | daily self-update (§YtDlpUpdate) |
 | downloads_path | — | storage_path('app/downloads') | not env |
 
@@ -145,10 +145,11 @@ Dev: Sail, `compose.yaml`, image from `.docker/dev/` (Sail 8.6 runtime + yt-dlp 
 Prod (`.docker/prod/`, `compose.prod.yaml`):
 - `Dockerfile` multi-stage: `node` stage → `npm ci && npm run build`; `composer` stage → `composer install --no-dev -o`; final `dunglas/frankenphp` (PHP ≥ 8.4, match dev minor if image exists) + `install-php-extensions pdo_sqlite pcntl intl opcache zip` + ffmpeg + python3 + yt-dlp binary + deno. Non-root user.
 - One image, 3 services: `web` (frankenphp, `Caddyfile`: HTTP only on :8080, `num_threads` ~8, `php_server`), `worker` (`php artisan queue:work --queue=downloads --tries=1 --timeout=${YTD_JOB_TIMEOUT}`, `deploy.replicas: ${YTD_WORKERS:-1}`), `scheduler` (`php artisan schedule:work`). `restart: unless-stopped`.
-- Volumes: `ytd-storage` (storage/app incl. downloads), `ytd-db` (database/ sqlite file), `ytd-ytdlp` (/opt/ytdlp).
-- Entrypoint (web only does migrations): `migrate --force`, `config:cache route:cache view:cache`, seed yt-dlp volume.
-- Port bound to `127.0.0.1:${YTD_PORT:-8080}` only (host nginx proxies). Env via `.env` file (`env_file`).
-- Healthcheck on web: `GET /up`.
+- Volumes: `ytd-storage` (whole `storage/`: downloads + sessions + file cache/locks shared by all containers), `ytd-db` (`/app/database/sqlite`, `DB_DATABASE=/app/database/sqlite/database.sqlite`; not `database/`, which would hide new migrations), `ytd-ytdlp` (/opt/ytdlp).
+- Entrypoint (all services): create storage dirs, seed yt-dlp volume (atomic copy from `/usr/local/share/ytdlp`), `artisan optimize`; web only (`$1 = frankenphp`): create SQLite file + `migrate --force`. Worker/scheduler `depends_on` web healthy.
+- Port bound to `127.0.0.1:${YTD_PORT:-8080}` only (host nginx proxies). Env via `.env` file (`env_file`, path overridable by `YTD_ENV_FILE` for the smoke test); template `.env.production.example` (`LOG_CHANNEL=stderr`, `SESSION_SECURE_COOKIE=true`).
+- Healthcheck on web: `GET /up` (base image HEALTHCHECK disabled).
+Implementation: base `dunglas/frankenphp:1-php8.6-trixie` (+ mbstring), ffmpeg/python3 from apt, deno copied from `denoland/deno:bin`, user `ytd` (uid 1000), `num_threads 8`, `admin off`, no `encode` (host nginx compresses). Worker `--queue=downloads,default`. `.docker/prod/smoke-test.sh`: isolated compose project `ytd-smoke` on port 18080, temp env (random key, known password), checks `/up`, login → `/`, yt-dlp/ffmpeg/deno in worker, all services running, then `down -v`.
 
 ## §NginxHost
 Documented in README (not in repo config): `proxy_pass http://127.0.0.1:8080`, forward `Host`, `X-Forwarded-For/Proto`; for `location ~ ^/downloads/.+/events$`: `proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; proxy_set_header Connection "";`. `proxy_read_timeout` high and `proxy_max_temp_file_size 0` for `/file`. TLS handled by host.

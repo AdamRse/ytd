@@ -1,6 +1,6 @@
 # YTD — roadmap
 
-One phase per conversation, steps in order, user validation between steps (see AGENTS.md §Workflow). Each step: **Read** = SPEC sections + files to read first. Check the box when done (Pest + Vitest green). Tests listed per step are the minimum (AGENTS.md §Tests).
+One phase per conversation, steps in order: one planning form for the whole phase, then steps chained with one commit each; user check-in only after long features or at agreed points (see AGENTS.md §Workflow). Each step: **Read** = SPEC sections + files to read first. Check the box when done (Pest + Vitest green). Tests listed per step are the minimum (AGENTS.md §Tests).
 Already done (setup): Laravel 13 + Sail (`.docker/dev/`, yt-dlp + deno + queue/scheduler supervisor programs), `.env`/`.env.example` with `YTD_*` keys, SQLite, Pest 5 (`tests/Pest.php`), Vitest + jsdom (`vitest.config.js`, `tests/js/`). Example tests are placeholders: delete them once real tests exist.
 
 ## Phase 1 — Foundation
@@ -26,8 +26,8 @@ Already done (setup): Laravel 13 + Sail (`.docker/dev/`, yt-dlp + deno + queue/s
 - [x] **5.2 yt-dlp auto-update** — Read: §YtDlpUpdate. Command, schedule, version in footer. Tests with `Process::fake()`, schedule registered.
 
 ## Phase 6 — Production
-- [ ] **6.1 Prod image** — Read: §Docker, §SSE (threads). `.docker/prod/{Dockerfile,Caddyfile,entrypoint.sh}`, `compose.prod.yaml`, `.dockerignore`, `.env.production.example`. Verify locally: build, up, login, one download, SSE through `curl -N`. Tests: `.docker/prod/smoke-test.sh` (build, up, `/up` 200, login 200, yt-dlp/ffmpeg/deno present in worker, down) — run it.
-- [ ] **6.2 README** — Read: §Docker, §NginxHost, §Auth (password command), current `README.md`. Complete the "Production" section: install, `.env`, password, host nginx vhost (with SSE location), update procedure (git pull, rebuild, restart), backups (volumes), troubleshooting (YouTube blocks → yt-dlp update). French.
+- [x] **6.1 Prod image** — Read: §Docker, §SSE (threads). `.docker/prod/{Dockerfile,Caddyfile,entrypoint.sh}`, `compose.prod.yaml`, `.dockerignore`, `.env.production.example`. Verify locally: build, up, login, one download, SSE through `curl -N`. Tests: `.docker/prod/smoke-test.sh` (build, up, `/up` 200, login 200, yt-dlp/ffmpeg/deno present in worker, down) — run it.
+- [x] **6.2 README** — Read: §Docker, §NginxHost, §Auth (password command), current `README.md`. Complete the "Production" section: install, `.env`, password, host nginx vhost (with SSE location), update procedure (git pull, rebuild, restart), backups (volumes), troubleshooting (YouTube blocks → yt-dlp update). French.
 
 ## Phase 7 — Polish
 - [ ] **7.1 Review** — Read: AGENTS.md conventions, `git diff` of whole project vs setup commit. Check: no hardcoded UI strings, no raw colors, no inline JS, `env()` only in config, mobile layout, error paths, a11y. Fix findings.
