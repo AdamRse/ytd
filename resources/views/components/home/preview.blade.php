@@ -2,7 +2,7 @@
 @php
     use App\Services\YtDlp\DownloadOptions;
 
-    $field = 'w-full rounded-md border border-border bg-surface px-3 py-2 text-text focus:border-primary focus:outline-none';
+    $field = 'w-full rounded-md border border-border bg-surface px-3 py-2 text-text focus-ring focus:border-primary';
 @endphp
 
 <section data-states="preview" hidden class="space-y-4 rounded-lg border border-border bg-surface-alt p-4">
@@ -10,7 +10,7 @@
         <img data-preview-thumbnail alt="" referrerpolicy="no-referrer" hidden
              class="aspect-video w-32 shrink-0 rounded bg-surface object-cover">
         <div class="min-w-0">
-            <h2 data-preview-title class="font-semibold break-words"></h2>
+            <h2 data-preview-title tabindex="-1" data-focus="preview" class="font-semibold break-words focus:outline-none"></h2>
             <p data-preview-duration class="text-sm text-muted"></p>
         </div>
     </div>
@@ -22,7 +22,7 @@
             <div class="flex gap-4" role="radiogroup" aria-label="{{ __('ytd.home.mode') }}">
                 @foreach (DownloadOptions::MODES as $mode)
                     <label class="flex items-center gap-2">
-                        <input type="radio" name="mode" value="{{ $mode }}" @checked($loop->first) class="accent-primary">
+                        <input type="radio" name="mode" value="{{ $mode }}" @checked($loop->first) class="focus-ring accent-primary">
                         {{ __('ytd.home.'.$mode) }}
                     </label>
                 @endforeach

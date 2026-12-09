@@ -9,17 +9,26 @@
     --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
 
-    --color-primary: #e5484d;
-    --color-primary-hover: #f2555a;
+    /* Contrastes WCAG AA : texte blanc sur primary ≥ 4,5:1, bordures ≥ 3:1 sur surface et surface-alt. */
+    --color-primary: #cd3a3f;
+    --color-primary-hover: #b83238;
     --color-primary-contrast: #ffffff;
     --color-surface: #161618;
     --color-surface-alt: #232326;
-    --color-border: #3a3a3f;
+    --color-border: #70707a;
     --color-text: #ededef;
     --color-muted: #a0a0a8;
     --color-success: #3dd68c;
     --color-danger: #ff6369;
     --color-warning: #ffc53d;
+}
+
+/* Indicateur de focus clavier commun (boutons, liens, champs). */
+@utility focus-ring {
+    &:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
 }
 
 @layer base {

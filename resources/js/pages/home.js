@@ -28,6 +28,7 @@ export function initHome(root, {
     const progressBar = one('[data-progress-bar]');
     const progressFill = one('[data-progress-fill]');
     const cancelButton = one('[data-cancel-button]');
+    const cancelError = one('[data-cancel-error]');
     const retryButton = one('[data-retry-button]');
 
     let probe = null;
@@ -42,6 +43,9 @@ export function initHome(root, {
         }
 
         urlInput.disabled = probeButton.disabled = state === 'probing';
+
+        // Clavier et lecteurs d'écran : le focus suit l'état (élément marqué data-focus dans la vue).
+        one(`[data-focus~="${state}"]`)?.focus();
     }
 
     function showMessage(element, message) {
@@ -49,8 +53,15 @@ export function initHome(root, {
         element.hidden = message === '';
     }
 
+    // Validation (422) : message du serveur ; autre code HTTP : message générique (celui de Laravel n'est pas traduit).
     function errorMessage(error, ...fields) {
-        return error instanceof HttpError ? error.firstError(...fields) || labels.network : labels.network;
+        if (!(error instanceof HttpError)) {
+            return labels.network;
+        }
+
+        const server = labels.server.replace(':status', error.status);
+
+        return error.status === 422 ? error.firstError(...fields) || server : server;
     }
 
     function selectedMode() {
@@ -87,7 +98,6 @@ export function initHome(root, {
             probe = null;
             showMessage(urlError, errorMessage(error, 'url'));
             setState('input');
-            urlInput.focus();
 
             return;
         }
@@ -157,6 +167,7 @@ export function initHome(root, {
     function follow() {
         one('[data-progress-title]').textContent = current.title ?? '';
         cancelButton.disabled = false;
+        showMessage(cancelError, '');
         renderProgress({ status: 'queued', progress: null });
         setState('progress');
 
@@ -210,11 +221,13 @@ export function initHome(root, {
 
     async function cancel() {
         cancelButton.disabled = true;
+        showMessage(cancelError, '');
 
         try {
             // Le flux SSE annonce ensuite l'état « cancelled ».
             await post(downloadUrl('cancel'));
-        } catch {
+        } catch (error) {
+            showMessage(cancelError, errorMessage(error));
             cancelButton.disabled = false;
         }
     }
@@ -234,7 +247,6 @@ export function initHome(root, {
         // Après rechargement, l'analyse n'est plus en mémoire : retour au lien.
         urlInput.value = current?.url ?? '';
         setState('input');
-        urlInput.focus();
     }
 
     function reset() {
@@ -247,7 +259,6 @@ export function initHome(root, {
         urlInput.value = '';
         showMessage(urlError, '');
         setState('input');
-        urlInput.focus();
     }
 
     urlForm.addEventListener('submit', analyze);

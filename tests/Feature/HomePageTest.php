@@ -30,6 +30,9 @@ it('renders the home page with its JS hooks', function () {
         'data-progress-details', 'data-cancel-button', 'data-done-file', 'data-download-link',
         'data-new-button', 'data-error-message', 'data-retry-button',
         'data-mode-fields="video"', 'data-mode-fields="audio"', 'data-lossless="flac wav"',
+        'data-cancel-error', 'data-focus="input"', 'data-focus="probing"', 'data-focus="preview"',
+        'data-focus="progress"', 'data-focus="done"', 'data-focus="error"',
+        'aria-describedby="done-file"', 'aria-describedby="error-message"',
     ] as $hook) {
         $response->assertSee($hook, false);
     }
