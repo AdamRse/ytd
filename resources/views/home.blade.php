@@ -16,6 +16,6 @@
 
     <form method="POST" action="{{ route('logout') }}" class="mt-10 text-center">
         @csrf
-        <button type="submit" class="text-sm text-muted underline hover:text-text">{{ __('ytd.auth.logout') }}</button>
+        <button type="submit" class="focus-ring rounded text-sm text-muted underline hover:text-text">{{ __('ytd.auth.logout') }}</button>
     </form>
 @endsection

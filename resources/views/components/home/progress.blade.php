@@ -4,7 +4,7 @@
 
     <div role="progressbar" aria-label="{{ __('ytd.home.progress_label') }}" aria-valuemin="0" aria-valuemax="100"
          data-progress-bar class="h-2 overflow-hidden rounded-full bg-surface">
-        <div data-progress-fill class="h-full w-0 bg-primary transition-[width] duration-500"></div>
+        <div data-progress-fill class="h-full w-0 bg-primary transition-[width] duration-500 motion-reduce:animate-none motion-reduce:transition-none"></div>
     </div>
 
     <div class="flex justify-between gap-2 text-sm text-muted">
@@ -12,5 +12,7 @@
         <span data-progress-details></span>
     </div>
 
-    <x-button variant="secondary" data-cancel-button class="w-full">{{ __('ytd.home.cancel') }}</x-button>
+    <p data-cancel-error hidden role="alert" class="text-sm text-danger"></p>
+
+    <x-button variant="secondary" data-cancel-button data-focus="progress" class="w-full">{{ __('ytd.home.cancel') }}</x-button>
 </section>

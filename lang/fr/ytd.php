@@ -45,6 +45,7 @@ return [
             'height' => ':heightp',
             'eta' => 'reste :eta',
             'network' => 'Impossible de contacter le serveur. Réessayez.',
+            'server' => 'Erreur du serveur (code :status). Réessayez.',
             'cancelled' => 'Téléchargement annulé.',
             'failed' => 'Le téléchargement a échoué.',
             'status' => [
@@ -85,6 +86,14 @@ return [
         'download_failed' => 'Le téléchargement a échoué.',
         'download_timeout' => 'Le téléchargement a pris trop de temps.',
         'interrupted' => 'Le téléchargement a été interrompu. Relancez-le.',
+    ],
+
+    // Pages d'erreur HTTP (resources/views/errors/).
+    'http_errors' => [
+        'home' => 'Retour à l\'accueil',
+        'gone' => 'Fichier expiré',
+        '4xx' => 'La requête n\'a pas pu aboutir',
+        '5xx' => 'Erreur du serveur',
     ],
 
     'options' => [

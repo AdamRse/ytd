@@ -10,7 +10,7 @@
 <body class="min-h-screen bg-surface font-sans text-text antialiased" data-page="@yield('page')">
     <div class="mx-auto flex min-h-screen w-full max-w-xl flex-col px-4 py-6">
         <header class="mb-6">
-            <a href="{{ url('/') }}" class="text-xl font-semibold text-primary hover:text-primary-hover">{{ __('ytd.app_name') }}</a>
+            <a href="{{ url('/') }}" class="focus-ring rounded text-xl font-bold text-primary hover:text-primary-hover">{{ __('ytd.app_name') }}</a>
             <p class="text-sm text-muted">{{ __('ytd.tagline') }}</p>
         </header>
 

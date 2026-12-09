@@ -12,13 +12,13 @@
             <label for="password" class="block text-sm text-muted">{{ __('ytd.auth.password') }}</label>
             <input id="password" name="password" type="password" required autofocus autocomplete="current-password"
                    @error('password') aria-invalid="true" aria-describedby="password-error" @enderror
-                   class="w-full rounded-md border border-border bg-surface px-3 py-2 text-text focus:border-primary focus:outline-none">
+                   class="w-full rounded-md border border-border bg-surface px-3 py-2 text-text focus-ring focus:border-primary">
             @error('password')
                 <p id="password-error" class="text-sm text-danger" role="alert">{{ $message }}</p>
             @enderror
         </div>
 
-        <button type="submit" class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-contrast hover:bg-primary-hover">
+        <button type="submit" class="focus-ring w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-contrast hover:bg-primary-hover">
             {{ __('ytd.auth.submit') }}
         </button>
     </form>

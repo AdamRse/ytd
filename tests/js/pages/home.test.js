@@ -8,6 +8,7 @@ const LABELS = {
     height: ':heightp',
     eta: 'reste :eta',
     network: 'Erreur réseau',
+    server: 'Erreur serveur :status',
     cancelled: 'Annulé.',
     failed: 'Échec.',
     status: { queued: 'En attente', running: 'Téléchargement', processing: 'Finalisation', done: 'Terminé' },
@@ -16,12 +17,12 @@ const LABELS = {
 const FIXTURE = `
 <div data-home data-probe-url="/probe" data-downloads-url="/downloads" data-labels='${JSON.stringify(LABELS)}'>
   <form data-states="input probing preview" data-url-form>
-    <input data-url-input name="url"><button type="submit" data-probe-button>Analyser</button>
+    <input data-url-input data-focus="input" name="url"><button type="submit" data-probe-button>Analyser</button>
     <p data-url-error hidden></p>
   </form>
-  <div data-states="probing" hidden></div>
+  <div data-states="probing" hidden tabindex="-1" data-focus="probing"></div>
   <section data-states="preview" hidden>
-    <img data-preview-thumbnail hidden><h2 data-preview-title></h2><p data-preview-duration></p>
+    <img data-preview-thumbnail hidden><h2 data-preview-title tabindex="-1" data-focus="preview"></h2><p data-preview-duration></p>
     <form data-options-form>
       <fieldset data-youtube-options>
         <input type="radio" name="mode" value="video" checked><input type="radio" name="mode" value="audio">
@@ -45,13 +46,14 @@ const FIXTURE = `
     <p data-progress-title></p>
     <div role="progressbar" data-progress-bar><div data-progress-fill></div></div>
     <span data-progress-status></span><span data-progress-details></span>
-    <button type="button" data-cancel-button>Annuler</button>
+    <p data-cancel-error hidden></p>
+    <button type="button" data-cancel-button data-focus="progress">Annuler</button>
   </section>
   <section data-states="done" hidden>
-    <p data-done-file></p><a href="#" data-download-link>Télécharger</a><button type="button" data-new-button>Nouveau</button>
+    <p data-done-file></p><a href="#" data-download-link data-focus="done">Télécharger</a><button type="button" data-new-button>Nouveau</button>
   </section>
   <section data-states="error" hidden>
-    <p data-error-message></p><button type="button" data-retry-button>Réessayer</button><button type="button" data-new-button>Nouveau</button>
+    <p data-error-message></p><button type="button" data-retry-button data-focus="error">Réessayer</button><button type="button" data-new-button>Nouveau</button>
   </section>
 </div>`;
 
@@ -163,6 +165,49 @@ describe('home page', () => {
         expect($('[data-url-error]').textContent).toBe('Erreur réseau');
     });
 
+    it.each([500, 404, 429])('shows a generic message with the code for a non-validation HTTP error (%i)', async (status) => {
+        deps.post.mockRejectedValueOnce(new HttpError(status, 'Server Error'));
+        $('[data-url-form]').dispatchEvent(new Event('submit', { cancelable: true }));
+        await flush();
+
+        expect($('[data-url-error]').textContent).toBe(`Erreur serveur ${status}`);
+    });
+
+    it('falls back to the generic message for a validation error without message', async () => {
+        await analyze();
+        deps.post.mockRejectedValueOnce(new HttpError(422, ''));
+        $('[data-options-form]').dispatchEvent(new Event('submit', { cancelable: true }));
+        await flush();
+
+        expect($('[data-start-error]').textContent).toBe('Erreur serveur 422');
+    });
+
+    it('moves the focus with each state', async () => {
+        expect(document.activeElement).toBe($('[data-url-input]'));
+
+        deps.post.mockReturnValueOnce(new Promise(() => {}));
+        $('[data-url-form]').dispatchEvent(new Event('submit', { cancelable: true }));
+        expect(document.activeElement).toBe($('[data-states=probing]'));
+
+        setup();
+        await analyze();
+        expect(document.activeElement).toBe($('[data-preview-title]'));
+
+        await startDownload();
+        expect(document.activeElement).toBe($('[data-cancel-button]'));
+
+        handlers().onTerminal('failed', { status: 'failed', error: 'x' });
+        expect(document.activeElement).toBe($('[data-retry-button]'));
+
+        $('[data-retry-button]').click();
+        await startDownload();
+        handlers().onTerminal('done', { status: 'done', downloadUrl: '/f', fileName: 'a.mp4', size: 1 });
+        expect(document.activeElement).toBe($('[data-download-link]'));
+
+        document.querySelectorAll('[data-new-button]')[0].click();
+        expect(document.activeElement).toBe($('[data-url-input]'));
+    });
+
     it('toggles the option fields by mode and hides the quality for lossless formats', async () => {
         await analyze();
         const video = $('[data-mode-fields=video]');
@@ -266,6 +311,21 @@ describe('home page', () => {
         await flush();
 
         expect($('[data-cancel-button]').disabled).toBe(false);
+        expect($('[data-cancel-error]').hidden).toBe(false);
+        expect($('[data-cancel-error]').textContent).toBe('Erreur réseau');
+    });
+
+    it('clears the cancel error on a new attempt', async () => {
+        await analyze();
+        await startDownload();
+        deps.post.mockRejectedValueOnce(new TypeError('offline'));
+        $('[data-cancel-button]').click();
+        await flush();
+
+        deps.post.mockReturnValueOnce(new Promise(() => {}));
+        $('[data-cancel-button]').click();
+
+        expect($('[data-cancel-error]').hidden).toBe(true);
     });
 
     it('shows the download button when done', async () => {
