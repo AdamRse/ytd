@@ -25,7 +25,7 @@ Web UI for yt-dlp. Laravel 13, Blade, Tailwind v4, vanilla JS, SQLite, database 
   - End of phase (all steps done, verified and committed) → `git push -u origin <phase branch>`, then final report. Never push to `main`, never merge.
 
 ## Commands (never install anything on the host; everything runs in containers)
-- `./vendor/bin/sail up -d` / `sail down` (alias `sail` = `./vendor/bin/sail`)
+- `./vendor/bin/sail up -d` (needs `SAIL_FILES=compose.dev.yaml` in `.env`; plain `docker compose` at the root targets prod) / `sail down` (alias `sail` = `./vendor/bin/sail`)
 - `sail artisan …`, `sail composer …`, `sail npm …`, `sail npm run dev` (Vite HMR)
 - `sail artisan test [--filter=X]`, `sail npm run test:js`, `sail bin pint --dirty`
 - `sail shell` → `yt-dlp …` available in the dev container. Queue worker (`queue:listen`) and scheduler (`schedule:work`) run automatically via supervisord in the dev container (`.docker/dev/supervisord.conf`).
@@ -34,7 +34,7 @@ Web UI for yt-dlp. Laravel 13, Blade, Tailwind v4, vanilla JS, SQLite, database 
 
 ## File layout
 - Non-Laravel project files go in dot-directories: docs → `.docs/`, Docker files (Dockerfiles, Caddyfile, entrypoints, scripts) → `.docker/<dev|prod>/`.
-- Repo root: only Laravel's standard files, `AGENTS.md`, `CLAUDE.md`, `README.md`, and compose files (`compose.yaml` dev, `compose.prod.yaml` prod).
+- Repo root: only Laravel's standard files, `AGENTS.md`, `CLAUDE.md`, `README.md`, and compose files (`compose.yaml` prod, `compose.dev.yaml` dev, selected by Sail via `SAIL_FILES` in `.env`).
 
 ## Conventions
 - **English**: identifiers, tables, columns, routes. **French**: UI text, user-facing messages, code comments, commit messages. UI text always via `__()` with keys in `lang/fr/*.php` (no hardcoded UI strings).
