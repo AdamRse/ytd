@@ -9,6 +9,9 @@ if [ ! -z "$WWWUSER" ]; then
     usermod -u $WWWUSER sail
 fi
 
+# YTD : yt-dlp doit rester modifiable par sail (ytd:update-ytdlp) après le changement d'uid.
+chown -R sail /opt/ytdlp
+
 if [ ! -d /.composer ]; then
     mkdir /.composer
 fi

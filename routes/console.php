@@ -1,8 +1,13 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Nettoyage des fichiers et lignes (SPEC §Cleanup).
+Schedule::command('ytd:cleanup')->everyFifteenMinutes()->withoutOverlapping();
+
+// Mise à jour quotidienne de yt-dlp, désactivable via YTD_YTDLP_AUTO_UPDATE (SPEC §YtDlpUpdate).
+Schedule::command('ytd:update-ytdlp')
+    ->dailyAt('04:00')
+    ->timezone('Europe/Paris')
+    ->withoutOverlapping()
+    ->when(fn (): bool => (bool) config('ytd.ytdlp_auto_update'));
