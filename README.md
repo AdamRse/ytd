@@ -84,17 +84,25 @@ git clone <repo> ytd && cd ytd
 cp .env.production.example .env
 docker compose build
 
-# Clé de l'application → copier la valeur affichée (base64:…) dans APP_KEY=
-docker compose run --rm --no-deps web php artisan key:generate --show
+# Adresse publique (celle servie par le nginx de l'hôte)
+sed -i 's|^APP_URL=.*|APP_URL=https://ytd.mondomaine.fr|' .env
 
-# Mot de passe d'accès → copier le hash affiché dans YTD_PASSWORD_HASH='…' (garder les guillemets simples)
-docker compose run --rm --no-deps web php artisan ytd:password --show
+# Clé de l'application : 32 octets aléatoires en base64 (outils de base de Linux, pas de conteneur)
+sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(head -c 32 /dev/urandom | base64)|" .env
 
-nano .env                    # voir le tableau ci-dessous
+# Mot de passe d'accès : saisie masquée (2 fois), le hash est écrit dans .env
+hash=$(docker compose run --rm --no-deps web php artisan ytd:password --show | tail -n1 | tr -d '\r')
+[[ $hash == '$2y$'* ]] && sed -i "s|^YTD_PASSWORD_HASH=.*|YTD_PASSWORD_HASH='$hash'|" .env || echo "Échec : $hash"
+
+# Facultatif : port local (défaut 8850), tailles, workers… (voir le tableau ci-dessous)
+# sed -i 's|^YTD_PORT=.*|YTD_PORT=8850|' .env
+
 docker compose up -d         # migrations appliquées au démarrage du service web
 docker compose ps            # web doit être « healthy »
 curl -I http://127.0.0.1:8850/up   # 200 attendu (adapter si YTD_PORT a changé)
 ```
+
+Pourquoi un conteneur pour le mot de passe : Laravel n'accepte que les hash bcrypt au format `$2y$`. Linux n'a pas d'outil intégré qui le produise (`openssl passwd` ne fait pas de bcrypt, `mkpasswd` donne du `$2b$` refusé, `htpasswd -nbB` convient mais demande le paquet `apache2-utils`). L'image, déjà construite, fait le travail avec le même PHP que l'application. Pour changer le mot de passe plus tard : relancer les deux lignes `hash=…`, puis `docker compose up -d`.
 
 ### Modifier le `.env`
 
@@ -102,8 +110,8 @@ Les lignes à modifier sont marquées `[À REMPLIR]` / `[À ADAPTER]` dans `.env
 
 | Variable | Obligatoire | Valeur |
 |---|---|---|
-| `APP_KEY` | oui | sortie de `key:generate --show` (`base64:…`) |
-| `YTD_PASSWORD_HASH` | oui | sortie de `ytd:password --show`, **entre guillemets simples** (le hash contient des `$`) |
+| `APP_KEY` | oui | `base64:` + 32 octets aléatoires encodés (commande `sed` ci-dessus) |
+| `YTD_PASSWORD_HASH` | oui | hash bcrypt `$2y$…` (commande ci-dessus), **entre guillemets simples** (le hash contient des `$`) |
 | `APP_URL` | oui | adresse publique exacte servie par nginx, ex. `https://ytd.mondomaine.fr` (https, sans `/` final) |
 | `YTD_PORT` | non | port local écouté sur `127.0.0.1` (défaut **8850**) ; doit correspondre au `proxy_pass` de nginx |
 | `YTD_STORAGE_MAX_MB`, `YTD_FILE_MAX_MB`, `YTD_EPHEMERAL_TTL_MINUTES`, `YTD_WORKERS`, `YTD_JOB_TIMEOUT`, `YTD_YTDLP_AUTO_UPDATE` | non | voir §Configuration ; si `YTD_JOB_TIMEOUT` augmente, garder `DB_QUEUE_RETRY_AFTER` supérieur |
